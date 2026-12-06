@@ -46,8 +46,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 **Exercice 1, étape 1**
 1. `Secret`, `Service`, `StatefulSet` (base : `padel365-db`, avec un volume par `volumeClaimTemplates`), `Deployment` (API, web).
 2. Par son `selector` `app: padel365-api`, qui correspond à l'étiquette des pods.
-3. `startupProbe` : laisse à l'application le temps de démarrer (ici jusqu'à 3 min) et suspend les deux autres sondes tant qu'elle n'a pas réussi ; `readinessProbe` : le pod reçoit du trafic seulement s'il est prêt (base joignable) ; `livenessProbe` : une fois démarré, le kubelet redémarre le conteneur s'il ne répond plus.
-4. Copier et modifier les fichiers à la main pour chaque environnement : duplication, oublis, mot de passe en clair. C'est ce que Helm évite.
+3. Copier et modifier les fichiers à la main pour chaque environnement : duplication, oublis, mot de passe en clair. C'est ce que Helm évite.
 
 **Exercice 1, étape 2**
 1. 1 dans `values.yaml`, 3 dans `values-prod.yaml`.
