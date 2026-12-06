@@ -28,7 +28,7 @@ Dossier [solution](solution/). `variables-ajout.tf` se colle à la fin de `varia
 | :--- | :--- |
 | Ex. 2, étape 2 | `tofu fmt` ; `tofu init` ; `tofu validate` ; `tofu plan -var-file=formation.tfvars -out=plan.tfplan` ; `tofu apply plan.tfplan` ; `tofu output` |
 | Ex. 2, étape 3 | `tofu plan -var-file=formation.tfvars` ; le même avec `-var nb_nodes=3` ; `tofu state list` |
-| Ex. 3, étape 1 | `{ echo "[nodes]"; tofu -chdir=../infra output -json ips \| jq -r '.[]'; } > inventaire` ; `ansible nodes -m ping` |
+| Ex. 3, étape 1 | `tofu -chdir=../infra output ips`, puis `micro inventaire` : `[nodes]` et une IP par ligne ; `ansible nodes -m ping` |
 | Ex. 3, étape 2 | `ansible-playbook socle.yml --syntax-check` ; `ansible-playbook socle.yml` |
 | Ex. 3, étape 4 | `ansible-playbook socle.yml --check --diff` ; `ssh -i ~/.ssh/padel365 <prenom>@<IP>` |
 | Ex. 4 | `tofu destroy -var-file=formation.tfvars` ; `tofu state list` |

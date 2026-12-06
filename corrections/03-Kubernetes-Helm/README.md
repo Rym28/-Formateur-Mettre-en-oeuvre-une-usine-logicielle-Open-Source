@@ -76,7 +76,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 **Exercice 4, étape 5**
 1. Révision 3, qui reproduit la révision 1.
-2. `kubectl get pods -n padel365-dev -l app=padel365-api -o jsonpath='{.items[*].spec.containers[0].image}'` (ou `kubectl describe`).
+2. `kubectl describe pods -n padel365-dev -l app=padel365-api` : ligne `Image:` de chaque pod.
 
 **Exercice 4, étape 6**
 1. API 2 × 256Mi + web 32Mi + base 256Mi = **800Mi**.

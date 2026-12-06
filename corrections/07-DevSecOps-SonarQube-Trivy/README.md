@@ -20,7 +20,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 * Scan : `trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $IMAGE`.
 * Secrets : `trivy fs --scanners secret --offline-scan --exit-code 1 .` (une fausse clé `AKIA…` est détectée, code 1 : vérifié).
-* SBOM : `trivy image --format cyclonedx -o sbom.cdx.json $IMAGE` ; `jq '.components | length' sbom.cdx.json` ; `jq -r '.components[] | select(.name=="commons-text") | .version' sbom.cdx.json`.
+* SBOM : `trivy image --format cyclonedx -o sbom.cdx.json $IMAGE` ; `micro sbom.cdx.json`, `Ctrl+F` `commons-text` : version `1.10.0`. Empreinte : copiée depuis la dernière ligne de `docker push` (`digest: sha256:…`), `export REF=$REGISTRE/padel365/padel365/api@sha256:…`.
 * Vérification : `cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF`.
 * L'étape `Scan` attendue est celle du `Jenkinsfile` de `main`.
 
