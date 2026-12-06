@@ -29,7 +29,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 ## Décisions à valider
 
 * Un dossier `envs/<prenom>` par stagiaire plutôt qu'un dépôt chacun : plus simple, au prix d'un `git pull --rebase` avant chaque push.
-* L'étape Jenkins « Déployer (GitOps) » n'est que lue (question 3) : elle modifie `values-dev.yaml`, que cet atelier n'utilise pas. `values-dev.yaml` active un `ServiceMonitor`, dont la CRD n'arrive qu'à l'Atelier 08.
+* L'étape Jenkins « Déployer (GitOps) » n'est que lue (question 3) : elle modifie `values-dev.yaml`, que cet atelier n'utilise pas.
 
 ## Réponses
 

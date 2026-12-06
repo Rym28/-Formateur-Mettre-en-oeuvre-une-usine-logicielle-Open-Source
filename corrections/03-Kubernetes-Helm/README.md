@@ -60,7 +60,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 **Exercice 3, étape 2**
 1. De `values-dev.yaml` (`api.image.tag: "1.4.0"`) : `mes-valeurs.yaml` ne remplace que les clés qu'il contient.
-2. `values-dev.yaml` l'emporterait sur les clés communes : `ServiceMonitor`, `PrometheusRule` et `Ingress` réapparaîtraient, et l'installation échouerait faute des CRD de Prometheus (vérifié : `values-dev.yaml` seul génère `ServiceMonitor` et `PrometheusRule`).
+2. `values-dev.yaml` l'emporterait sur les clés communes : `api.replicas` reviendrait à `1` au lieu de `2`. Le dernier fichier gagne, clé par clé.
 3. `values.yaml` est commun à tous les environnements et versionné : un réglage propre à un cluster va dans un fichier de valeurs à part.
 
 **Exercice 4, étape 3**
@@ -88,10 +88,9 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 ## Points de vigilance
 
-* **`startupProbe` indispensable** (constaté au test) : sans elle, une `livenessProbe` à `initialDelaySeconds: 40` tuait l'API Spring Boot avant la fin de son démarrage sur un nœud chargé, en boucle (`connection refused`, `Killing`), et le frontend répondait `502 Bad Gateway`. Le chart (`api-deployment.yaml`) et `k8s/api.yaml` ont désormais une `startupProbe` (36 × 5 s). Si un stagiaire voit encore des redémarrages, vérifier la charge des nœuds (`kubectl top nodes` si Metrics-Server est installé).
+* **Une seule sonde, `readinessProbe`** (chart simplifié le 6 décembre 2026) : sans `livenessProbe`, plus de redémarrage en boucle pendant le démarrage de Spring Boot (cause des `Killing` et `502` constatés au premier test) ; la `readinessProbe` reste pour que `rollout status` et le frontend attendent que l'API réponde. Sondes déjà écrites dans le template : le stagiaire n'y touche pas.
 
 * **`helm lint` passe avec les `???`** (vérifié) : seul `grep -c "???"` les détecte. Avec `???` sous `resources:`, l'API Server refuse ensuite le Deployment.
-* **CRD absentes** : `values-dev.yaml` seul active `ServiceMonitor` et `PrometheusRule` ; sans kube-prometheus-stack (installé à l'Atelier 08), `helm install` échoue. D'où `~/mes-valeurs.yaml`.
 * **`--reuse-values` puis évolution du chart** : sans objet ici (le chart ne change pas), mais à signaler si un stagiaire modifie `values.yaml` entre deux `upgrade`.
 * **Désinstallation obligatoire** : l'Atelier 06 fait déployer `padel365-dev` par Argo CD ; une release Helm restante entrerait en conflit avec ses objets.
 

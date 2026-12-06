@@ -4,16 +4,9 @@ api:
   replicas: 2
   image:
     repo: <REGISTRE>/padel365/padel365/api
-  metrics:
-    serviceMonitor:
-      enabled: false
-    prometheusRule:
-      enabled: false
 web:
   image:
     repo: <REGISTRE>/padel365/padel365/web
   service:
     type: NodePort
     nodePort: 30365
-ingress:
-  enabled: false
