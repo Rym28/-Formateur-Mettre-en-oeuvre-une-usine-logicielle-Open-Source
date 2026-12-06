@@ -1,3 +1,5 @@
+# ~/application.yaml : <GITLAB_URL> = adresse affichée par « echo $GITLAB_URL »
+# (usine actuelle : https://gitlab.3-228-190-10.sslip.io), <prenom> = prénom du stagiaire (ici lea)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -6,7 +8,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://gitlab.local/padel365/gitops.git
+    repoURL: <GITLAB_URL>/padel365/gitops.git
     targetRevision: main
     path: charts/padel365
     helm:
