@@ -65,8 +65,11 @@ spec:
             httpGet: { path: /actuator/health/liveness, port: http }
             periodSeconds: 5
             failureThreshold: 36
-          readinessProbe: ???
-          livenessProbe: ???
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
           securityContext:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
