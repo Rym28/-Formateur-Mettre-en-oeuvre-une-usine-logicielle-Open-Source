@@ -34,7 +34,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 ```yaml
   replicas: {{ .Values.api.replicas }}
-          image: {{ include "padel365.image" .Values.api }}
+          image: "{{ .Values.api.image.repo }}:{{ .Values.api.image.tag }}"
             - { name: http, containerPort: 8080 }
               value: {{ .Values.db.user | quote }}
             {{- toYaml .Values.api.resources | nindent 12 }}

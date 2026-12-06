@@ -24,7 +24,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: api
-          image: {{ include "padel365.image" .Values.api }}
+          image: "{{ .Values.api.image.repo }}:{{ .Values.api.image.tag }}"
           ports:
             - { name: http, containerPort: 8080 }
           env:
