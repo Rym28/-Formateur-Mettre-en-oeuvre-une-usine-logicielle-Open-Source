@@ -8,7 +8,7 @@
 | :--- | :--- |
 | 5 min | Étape 0 : `ssh bootstrap`, clone, branche de départ |
 | 15 min | Exercice 1 : présentation orale de « Comprendre l'application », fiche, lecture et construction de `Dockerfile.simple` (au premier plan) |
-| 25 min | Exercice 2 : `.dockerignore` présent dans la branche (lu, pas écrit), squelette multi-stage, construction, comparaison, cache (`--progress=plain` à trouver) |
+| 25 min | Exercice 2 : `.dockerignore` présent dans la branche (lu, pas écrit), squelette multi-stage, construction, comparaison, cache (marques `CACHED` dans l'affichage normal) |
 | 5 min | Exercice 3 : `docker run -d`, `docker ps -a`, `docker logs` : l'API seule s'arrête |
 | 22 min | Exercice 4 : squelette de `compose.yaml` complété, lancement, `/api/version`, utilisateur (`docker compose exec api id`), persistance (`down -v` à trouver) |
 | 3 min | « À retenir », transition vers l'Atelier 03 |
@@ -98,8 +98,8 @@ ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
 | Ex. 2, étape 2 : construire | `docker build -t padel365/api:dev api` |
 | Ex. 2, étape 2 : comparer | `docker images padel365/api` |
 | Ex. 2, étape 2 : couches | `docker history padel365/api:dev` (ou `docker image history`) |
-| Ex. 2, étape 3 : cache | `docker build --progress=plain -t padel365/api:dev api 2>&1 \| grep -E "CACHED\|\[build"` |
-| Ex. 4, étape 3 : sans volume | `docker compose down -v`, `docker compose up -d`, `sleep 20; curl -s localhost:8080/api/matchs \| jq length` |
+| Ex. 2, étape 3 : cache | `echo "// essai du cache" >> api/src/main/java/fr/padel365/version/VersionController.java`, puis `docker build -t padel365/api:dev api` |
+| Ex. 4, étape 3 : sans volume | `docker compose down -v`, `docker compose up -d`, puis `curl localhost:8080/api/matchs/13` une fois l'API `healthy` |
 | Ex. 4, étape 4 : nettoyer | `docker compose down -v` |
 
 Les commandes de l'exercice 3 (`docker run`, `docker ps -a`, `docker logs`, `docker rm`) et `docker compose exec api id` (exercice 4) sont **données** dans l'énoncé : première apparition.
@@ -148,7 +148,7 @@ git push -u origin pratique-3.1-depart
 **Exercice 4, étape 2**
 1. Compose crée un réseau dédié au projet ; son DNS interne résout le **nom du service** (`db`) en adresse du conteneur.
 2. Le Nginx du conteneur `web` : `location /api/` relaie vers `${API_URL}` = `http://api:8080` (fichier `web/nginx/default.conf.template`).
-3. Oui : `GIT_COMMIT=$(git rev-parse --short HEAD)` est transmis à l'API, qui l'expose. Sur le cluster, il permettra de vérifier quelle version a réellement été déployée (Ateliers 04 et 06).
+3. De `${GIT_COMMIT:-local}` dans `compose.yaml` : sans variable `GIT_COMMIT`, Compose met la valeur par défaut `local`. La chaîne d'intégration y mettra le commit Git ; sur le cluster, il permettra de vérifier quelle version a réellement été déployée (Ateliers 04 et 06).
 4. L'API tourne sous `uid=10001(app)`. L'image `simple` n'a pas d'instruction `USER` : elle tourne en root, l'utilisateur par défaut. Si l'application est compromise, l'attaquant hérite des droits du processus : root dans le conteneur facilite l'évasion vers l'hôte et la modification de l'image en cours d'exécution. Kubernetes peut en outre refuser un conteneur root (`runAsNonRoot`, Atelier 03).
 
 **Exercice 4, étape 3**
@@ -158,11 +158,12 @@ git push -u origin pratique-3.1-depart
 
 ## Points de vigilance
 
-* **Exercice 3 : `api-seule` encore `Up`** après le `sleep 20` : l'API n'a pas fini d'échouer ; relancer `docker ps -a` quelques secondes plus tard. **`docker rm` refusé** (conteneur encore en marche) : `docker rm -f api-seule`.
+* **Exercice 3 : `api-seule` encore `Up`** dans les premières secondes : l'API n'a pas fini d'échouer ; relancer `docker ps -a` quelques secondes plus tard. **`docker rm` refusé** (conteneur encore en marche) : `docker rm -f api-seule`.
 * **Exercice 3 : port 8081 déjà pris** au `docker compose up` de l'exercice 4 : le conteneur `api-seule` n'a pas été supprimé (`docker rm -f api-seule`).
 * **Erreur `DB_PASSWORD` non défini** au `docker compose up` : `.env` n'a pas été créé (`cp .env.example .env`).
 * **L'API reste `health: starting`** pendant 20 à 40 s (démarrage Spring + Flyway) : relancer `docker compose ps`.
 * **Port 8080 déjà pris** sur `bootstrap` (tunnel de l'Atelier 00, autre application) : `docker compose ps` montre le service `web` en erreur ; libérer le port ou changer la publication en `"8088:8080"`.
-* **Comptage des matchs** : `jq length` compte les éléments du tableau JSON renvoyé par `/api/matchs`. Ne pas utiliser `grep -c '"id"'`, qui compterait aussi les identifiants des joueurs.
+* **Numéro du match** : `13` sur une base neuve (12 matchs de démonstration). Un stagiaire qui a déjà enregistré un match obtient `14` ou plus : il relit **son** numéro. Après `down -v`, la relecture répond `404` avec `"detail":"Match 13 introuvable"`.
+* **Journal de `api-seule`** : long ; faire défiler jusqu'à `Application run failed`, puis `Caused by: … Connection refused`.
 * **`web` reste `unhealthy`** alors que l'application répond : image construite depuis une branche antérieure au 5 décembre 2026, dont le `HEALTHCHECK` interrogeait `localhost` (résolu en `::1`, où Nginx n'écoute pas). Corrigé dans Padel365 (`127.0.0.1`) : republier les branches (fiche de l'Atelier 00).
 * **`api` affiche `Up` sans `(healthy)`** : le stagiaire a oublié la spécification 10 (`HEALTHCHECK`).
