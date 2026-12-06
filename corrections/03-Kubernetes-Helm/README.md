@@ -20,7 +20,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 * **Branche de départ** : `templates/api-deployment.yaml` est remplacé par [depart/api-deployment.yaml](depart/api-deployment.yaml) (5 lignes à `???` : `replicas`, `image`, nom et numéro du port, utilisateur de la base, `resources`). Les sondes y sont déjà écrites : le stagiaire n'y touche pas.
 * Solutions : [solution/](solution/).
 * Données dans l'énoncé (exercice 3) : `echo $REGISTRE`, `micro ~/mes-valeurs.yaml`, un exemple de ligne `repo:` complète, et les trois `helm template … -f values-dev.yaml -f ~/mes-valeurs.yaml --show-only templates/{api-deployment,web-deployment,services}.yaml`. Le stagiaire n'écrit que le contenu de `mes-valeurs.yaml`.
-* Commandes à retrouver : `helm upgrade --install padel365 . -n padel365-dev --create-namespace -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `kubectl get pods -n padel365-dev --watch` ; `helm history padel365 -n padel365-dev` ; `helm rollback padel365 1 -n padel365-dev`.
+* Commandes à retrouver : `helm upgrade --install`, `kubectl get pods --watch`, `helm history` et `helm rollback` (exercice 4). Toutes les commandes : section « Toutes les commandes, dans l'ordre ».
 
 ## Préparation (avant la session)
 
@@ -42,6 +42,101 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 ```
 
 Fichier complet : [solution/api-deployment.yaml](solution/api-deployment.yaml).
+
+## Toutes les commandes, dans l'ordre
+
+Les lignes marquées **(à trouver)** sont celles que l'énoncé ne donne pas : le stagiaire les construit avec les indices. Toutes les autres sont écrites dans l'énoncé.
+
+**Étape 0 : préparer**
+
+```bash
+ssh bootstrap
+kubectl get nodes
+git clone "$GITLAB_URL/padel365/padel365.git" ~/padel365-k8s
+cd ~/padel365-k8s
+git switch pratique-4.2-depart
+ls k8s charts/padel365 charts/padel365/templates
+```
+
+**Exercice 1 : lire les objets**
+
+```bash
+cat k8s/api.yaml
+grep -n "kind:" k8s/*.yaml
+cd ~/padel365-k8s/charts/padel365
+cat Chart.yaml
+cat values.yaml
+cat values-dev.yaml
+grep -A2 "^api:" values-prod.yaml
+```
+
+**Exercice 2 : compléter le template de l'API**
+
+```bash
+grep -n "???" templates/api-deployment.yaml
+grep -n "{{" templates/web-deployment.yaml
+micro templates/api-deployment.yaml          # remplacer les 5 ??? (voir « Code attendu »)
+grep -c "???" templates/api-deployment.yaml  # doit afficher 0
+helm lint .
+helm template padel365 . --show-only templates/api-deployment.yaml
+helm template padel365 . --show-only templates/api-deployment.yaml --set api.replicas=4
+```
+
+**Exercice 3 : vos valeurs, le secret, la fusion**
+
+```bash
+echo $REGISTRE
+micro ~/mes-valeurs.yaml                     # contenu : solution/mes-valeurs.yaml
+kubectl create namespace padel365-dev
+read -s JETON
+kubectl create secret docker-registry gitlab-registry -n padel365-dev --docker-server=$REGISTRE --docker-username=<identifiant GitLab> --docker-password="$JETON"
+kubectl get secret gitlab-registry -n padel365-dev
+cd ~/padel365-k8s/charts/padel365
+helm template padel365 . -f values-dev.yaml -f ~/mes-valeurs.yaml --show-only templates/api-deployment.yaml
+helm template padel365 . -f values-dev.yaml -f ~/mes-valeurs.yaml --show-only templates/web-deployment.yaml
+helm template padel365 . -f values-dev.yaml -f ~/mes-valeurs.yaml --show-only templates/services.yaml
+```
+
+**Exercice 4 : déployer et vérifier**
+
+```bash
+# Étape 1 : installer (à trouver), puis suivre (à trouver)
+helm upgrade --install padel365 . -n padel365-dev -f values-dev.yaml -f ~/mes-valeurs.yaml
+kubectl get pods -n padel365-dev --watch     # Ctrl+C quand les 4 pods sont 1/1
+
+# Étape 2 : la version servie
+helm list -n padel365-dev
+kubectl get svc -n padel365-dev
+kubectl get nodes -o wide
+NOEUD=<INTERNAL-IP d'un nœud>
+curl $NOEUD:30365/api/version
+
+# Étape 3 : supprimer un pod (deuxième terminal pour le --watch)
+kubectl get pods -n padel365-dev -l app=padel365-api -o wide --watch
+kubectl get pods -n padel365-dev -l app=padel365-api
+kubectl delete pod -n padel365-dev <nom-du-pod>
+kubectl get deploy,rs -n padel365-dev -l app=padel365-api
+
+# Étape 4 : livraison défectueuse
+helm upgrade padel365 . -n padel365-dev --reuse-values --set api.image.tag=1.4.1-introuvable
+helm history padel365 -n padel365-dev
+kubectl get pods -n padel365-dev -l app=padel365-api
+curl $NOEUD:30365/api/version
+
+# Étape 5 : revenir à la version saine (à trouver)
+helm history padel365 -n padel365-dev
+helm rollback padel365 1 -n padel365-dev
+kubectl get pods -n padel365-dev -l app=padel365-api -o wide
+kubectl describe pod -n padel365-dev <nom-d-un-pod-api>   # ligne Image: …/api:1.4.0
+
+# Étape 6 : ce que coûte le déploiement
+kubectl get pods -n padel365-dev -o custom-columns='POD:.metadata.name,CPU:.spec.containers[0].resources.requests.cpu,MEMOIRE:.spec.containers[0].resources.requests.memory'
+
+# Étape 7 : désinstaller
+helm uninstall padel365 -n padel365-dev
+kubectl get all,pvc -n padel365-dev
+kubectl delete namespace padel365-dev
+```
 
 ## Réponses attendues
 
