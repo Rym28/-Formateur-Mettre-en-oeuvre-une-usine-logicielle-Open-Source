@@ -95,7 +95,7 @@ ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
 | Étape | Commande attendue |
 | :--- | :--- |
 | Ex. 1, étape 3 : construire | `docker build -t padel365/api:dev api` |
-| Ex. 1, étape 3 : utilisateur de `dev` | `docker image inspect -f 'Utilisateur : {{.Config.User}}' padel365/api:dev` |
+| Ex. 1, étape 3 : utilisateur de `dev` | `docker run --rm --entrypoint id padel365/api:dev` |
 | Ex. 1, étape 3 : couches | `docker history padel365/api:dev` (ou `docker image history`) |
 | Ex. 2, étape 1 : cache | `docker build --progress=plain -t padel365/api:dev api 2>&1 \| grep -E "CACHED\|\[build"` |
 | Ex. 2, étape 2 : API seule | `docker run --rm --name api-seule padel365/api:dev 2>&1 \| grep -E "Connection refused\|run failed"` |
@@ -133,7 +133,7 @@ git push -u origin pratique-3.1-depart
 
 **Exercice 1, étape 4** (mesuré sur `bootstrap` le 4 décembre 2026 : `simple` 1,13 Go, `dev` 417 Mo)
 1. Rapport de 2,7. Le JDK, Maven, les bibliothèques téléchargées (`.m2`), les sources et `target/` : tout ce qui sert à construire reste dans l'étape `build`, qui n'est pas livrée.
-2. `simple` : champ vide, donc root (pas d'instruction `USER`) ; `dev` : `10001`. Si l'application est compromise, l'attaquant hérite des droits du processus : root dans le conteneur facilite l'évasion vers l'hôte et la modification de l'image en cours d'exécution. Kubernetes peut en outre refuser un conteneur root (`runAsNonRoot`, Atelier 03).
+2. `simple` : root (`uid=0`) ; `dev` : `uid=10001(app)`. Si l'application est compromise, l'attaquant hérite des droits du processus : root dans le conteneur facilite l'évasion vers l'hôte et la modification de l'image en cours d'exécution. Kubernetes peut en outre refuser un conteneur root (`runAsNonRoot`, Atelier 03).
 3. Moins de stockage dans le registre, moins de transfert réseau à chaque déploiement (×10 serveurs, ×chaque version), démarrage plus rapide des nouveaux nœuds, moins de transfert facturé ; et moins de logiciels donc moins de vulnérabilités à corriger (Atelier 07, Trivy).
 4. `target/` : le JAR est fabriqué dans Docker ; un `target/` local, inutile et volumineux (peut-être périmé), rendrait les constructions non reproductibles. `.env` : secrets, qui finiraient dans le contexte et potentiellement dans l'image.
 
