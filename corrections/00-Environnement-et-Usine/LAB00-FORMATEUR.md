@@ -102,6 +102,22 @@ terraform output -raw mot_de_passe_admin_sonarqube; echo
 
 En message privé, un par stagiaire : identifiant, trois mots de passe, nom du binôme. Jamais à l'écran, dans un canal commun ou dans le dépôt public.
 
+### Réutiliser un compte stagiaire (après un test ou une session)
+
+Pour vos propres tests, utilisez le compte **`testeur`** (GitLab, Jenkins, SonarQube ; mots de passe dans les trois fichiers `comptes-*.csv`), pas un compte destiné à un stagiaire. Après chaque test : `bash reinitialiser-stagiaire.sh testeur --appliquer --branches`.
+
+Le script efface ce que le stagiaire a laissé sur l'usine partagée : MR, commentaires, branches, tags d'image et signatures, `envs/<prenom>` du dépôt gitops, jetons, activité, jobs Jenkins, projet SonarQube. Le compte, son mot de passe initial et son rôle sont conservés. Sans `--appliquer`, il ne fait qu'afficher ce qu'il supprimerait. Jenkins et SonarQube doivent tourner.
+
+```bash
+cd corrections/00-Environnement-et-Usine/usine
+# Essai : liste ce qui serait supprimé
+bash reinitialiser-stagiaire.sh lea
+# Suppression ; --branches remet aussi main et pratique-* de padel365 à l'état de reference-branches.txt (touche tous les stagiaires)
+bash reinitialiser-stagiaire.sh lea --appliquer --branches
+```
+
+Sur une usine neuve et propre, enregistrez d'abord l'état de référence : `bash reinitialiser-stagiaire.sh --figer`.
+
 ### Mot de passe perdu ou changé
 
 Les fichiers ne contiennent que les mots de passe **initiaux**.
@@ -130,7 +146,7 @@ Les fichiers ne contiennent que les mots de passe **initiaux**.
 ```bash
 # Supprime les machines, les IP fixes et le groupe de sécurité
 # cidr_admin : votre adresse IP publique suivie de /32, retrouvée automatiquement
-terraform destroy -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam"]'
+terraform destroy -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
 ```
 
 `cidr_admin` n'a pas de valeur par défaut : il faut la fournir même pour détruire, mais sa valeur exacte n'a pas d'importance ici (par exemple `203.0.113.10/32` si vous l'écrivez à la main).

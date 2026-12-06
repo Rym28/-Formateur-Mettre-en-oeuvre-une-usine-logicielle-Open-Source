@@ -17,9 +17,9 @@ cd corrections/00-Environnement-et-Usine/usine
 # Télécharge les providers
 tofu init
 # Affiche ce qui sera créé
-tofu plan -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam"]'
+tofu plan -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
 # Crée l'usine
-tofu apply -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam"]'
+tofu apply -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
 # Adresses à donner aux stagiaires
 tofu output urls
 ```
