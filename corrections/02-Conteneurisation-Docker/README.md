@@ -8,7 +8,7 @@
 | :--- | :--- |
 | 5 min | Étape 0 : `ssh bootstrap`, clone, branche de départ |
 | 15 min | Exercice 1 : présentation orale de « Comprendre l'application », fiche, lecture et construction de `Dockerfile.simple` (au premier plan) |
-| 25 min | Exercice 2 : `.dockerignore` fourni, squelette multi-stage, construction, comparaison, cache (`--progress=plain` à trouver) |
+| 25 min | Exercice 2 : `.dockerignore` présent dans la branche (lu, pas écrit), squelette multi-stage, construction, comparaison, cache (`--progress=plain` à trouver) |
 | 5 min | Exercice 3 : `docker run -d`, `docker ps -a`, `docker logs` : l'API seule s'arrête |
 | 22 min | Exercice 4 : squelette de `compose.yaml` complété, lancement, `/api/version`, utilisateur (`docker compose exec api id`), persistance (`down -v` à trouver) |
 | 3 min | « À retenir », transition vers l'Atelier 03 |
@@ -114,14 +114,14 @@ Le dépôt Padel365 est un dépôt séparé (copie de travail du formateur : `c:
 
 Les deux branches de départ prévues à l'origine (`pratique-3.1-depart` pour le Dockerfile, `pratique-3.2-depart` pour Compose) sont **fusionnées** en une seule branche, `pratique-3.1-depart`, pour tenir en 45 min. Créée à partir de `main` :
 
-1. supprimer `api/Dockerfile` et `api/.dockerignore` ;
+1. supprimer `api/Dockerfile` (`api/.dockerignore` reste en place : le stagiaire ne l'écrit pas, décision du 6 décembre 2026) ;
 2. dans `compose.yaml`, supprimer les services `api` et `web` (ne garder que `db` et la clé `volumes:`).
 
-`api/Dockerfile.simple`, `web/Dockerfile`, `web/.dockerignore` et `.env.example` restent en place.
+`api/Dockerfile.simple`, `api/.dockerignore`, `web/Dockerfile`, `web/.dockerignore` et `.env.example` restent en place.
 
 ```bash
 git switch -c pratique-3.1-depart main
-git rm -q api/Dockerfile api/.dockerignore
+git rm -q api/Dockerfile
 # éditer compose.yaml : ne garder que le service db et volumes:
 git commit -am "chore: préparer la pratique 3.1"
 git push -u origin pratique-3.1-depart
@@ -129,7 +129,7 @@ git push -u origin pratique-3.1-depart
 
 ## Fichiers attendus en fin d'atelier
 
-`api/.dockerignore`, `api/Dockerfile` et `compose.yaml` identiques à ceux de `main` (le Dockerfile complet figure dans l'indice replié de l'énoncé).
+`api/Dockerfile` et `compose.yaml` identiques à ceux de `main` (le Dockerfile complet figure dans l'indice replié de l'énoncé).
 
 ## Réponses attendues
 

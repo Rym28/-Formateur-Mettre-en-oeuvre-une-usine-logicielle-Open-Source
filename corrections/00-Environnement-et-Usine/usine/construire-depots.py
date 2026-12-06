@@ -33,7 +33,7 @@ s = one(s, """    @GetMapping("/api/version")
     }
 """, "    // TODO pratique 2.1 : exposer GET /api/version, qui renvoie le champ version\n"); wr(p, s)
 os.remove(os.path.join(R, "api/src/test/java/fr/padel365/version/VersionControllerTest.java")); ci("2.1")
-br("3.1"); g("rm", "-q", "api/Dockerfile", "api/.dockerignore"); s = rd("compose.yaml")
+br("3.1"); g("rm", "-q", "api/Dockerfile"); s = rd("compose.yaml")
 i = s.index("  api:\n"); j = s.index("volumes:\n  pgdata"); wr("compose.yaml", s[:i].rstrip("\n") + "\n\n" + s[j:]); ci("3.1")
 br("4.2"); shutil.copy(glob.glob(COR + r"\03-*\depart\api-deployment.yaml")[0], os.path.join(R, "charts/padel365/templates/api-deployment.yaml")); ci("4.2")
 br("5.1"); os.remove(os.path.join(R, "Jenkinsfile")); ci("5.1")
