@@ -189,6 +189,10 @@ kubectl delete namespace padel365-dev
 1. Tous les objets du chart, retrouvés par la release (Helm garde un manifeste par révision dans un Secret `sh.helm.release.v1.padel365.v<N>` du namespace).
 2. Le **PVC** `data-padel365-db-0` : créé par le StatefulSet (`volumeClaimTemplates`), pas par Helm ; Kubernetes ne supprime pas les volumes d'un StatefulSet, pour protéger les données. `kubectl delete namespace` le supprime.
 
+## Rejoué le 6 décembre 2026 (chart simplifié)
+
+Atelier rejoué de bout en bout dans un namespace de test (`test-lab03`, NodePort 30366), avec le chart simplifié et les fichiers de [solution/](solution/) : 0 `???`, `helm lint` OK ; 4 pods `Running 1/1` en moins de 30 s, **0 redémarrage** ; `curl …/api/version` → `"version":"1.4.0","commit":"1.4.0"` ; pod supprimé recréé par le ReplicaSet ; tag `1.4.1-introuvable` : nouveau pod `ImagePullBackOff`, les deux anciens servent toujours, révision 2 `deployed` ; `helm rollback padel365 1` → révision 3 « Rollback to 1 », pods en `api:1.4.0` ; requests API 100m / 256Mi, base 100m / 256Mi, web 50m / 32Mi ; après `helm uninstall`, seul le PVC `data-padel365-db-0` reste.
+
 ## Points de vigilance
 
 * **Une seule sonde, `readinessProbe`** (chart simplifié le 6 décembre 2026) : sans `livenessProbe`, plus de redémarrage en boucle pendant le démarrage de Spring Boot (cause des `Killing` et `502` constatés au premier test) ; la `readinessProbe` reste pour que `rollout status` et le frontend attendent que l'API réponde. Sondes déjà écrites dans le template : le stagiaire n'y touche pas.
