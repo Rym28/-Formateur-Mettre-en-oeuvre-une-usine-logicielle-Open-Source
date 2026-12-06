@@ -145,10 +145,10 @@ git push -u origin pratique-3.1-depart
 **Exercice 3** : pas de question. L'API démarre, ne trouve pas PostgreSQL (`Connection refused`) et s'arrête (`Exited (1)`) : c'est la transition vers Compose.
 
 **Exercice 4, étape 2**
-1. Compose crée un réseau dédié au projet ; son DNS interne résout le **nom du service** (`db`) en adresse du conteneur.
-2. Le Nginx du conteneur `web` : `location /api/` relaie vers `${API_URL}` = `http://api:8080` (fichier `web/nginx/default.conf.template`).
-3. De `${GIT_COMMIT:-local}` dans `compose.yaml` : sans variable `GIT_COMMIT`, Compose met la valeur par défaut `local`. La chaîne d'intégration y mettra le commit Git ; sur le cluster, il permettra de vérifier quelle version a réellement été déployée (Ateliers 04 et 06).
-4. L'API tourne sous `uid=10001(app)`. L'image `simple` n'a pas d'instruction `USER` : elle tourne en root, l'utilisateur par défaut. Si l'application est compromise, l'attaquant hérite des droits du processus : root dans le conteneur facilite l'évasion vers l'hôte et la modification de l'image en cours d'exécution. Kubernetes peut en outre refuser un conteneur root (`runAsNonRoot`, Atelier 03).
+1. Le service `db` de `compose.yaml` : Compose crée un réseau pour le projet, où chaque service est joignable par son nom.
+2. L'API : le frontend (Nginx du conteneur `web`) relaie `/api/` vers `http://api:8080` (fichier `web/nginx/default.conf.template`).
+3. `compose.yaml` contient `${GIT_COMMIT:-local}` : sans variable `GIT_COMMIT`, Compose met `local`. Plus tard, la chaîne d'intégration y mettra le commit Git, pour savoir quelle version tourne (Ateliers 04 et 06).
+4. L'utilisateur `app` (`uid=10001`), pas root : si l'application est attaquée, l'attaquant n'a pas les droits root. À l'oral, on peut ajouter que l'image `simple`, sans `USER`, tourne en root, et que Kubernetes peut refuser un conteneur root (`runAsNonRoot`, Atelier 03).
 
 **Exercice 4, étape 3**
 1. PostgreSQL écrit dans `/var/lib/postgresql/data`, monté sur le volume nommé `pgdata` : le volume vit indépendamment des conteneurs, `down` ne le supprime pas.
