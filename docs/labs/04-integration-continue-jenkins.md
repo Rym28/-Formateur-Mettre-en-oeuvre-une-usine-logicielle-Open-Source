@@ -1,0 +1,551 @@
+# Atelier 04 : Intégration continue avec Jenkins et Pipeline as Code
+
+### Objectifs Pédagogiques :
+* **Écrire** un pipeline Jenkins déclaratif (`Jenkinsfile`) versionné avec le code, et **le faire évoluer** étape par étape.
+* **Déclencher** automatiquement le pipeline à chaque `git push`, et **lire** son journal, ses étapes et ses résultats de tests.
+* **Constater** qu'un test cassé bloque la chaîne, puis la réparer.
+* **Construire** l'image Docker de l'API et la **publier** dans le registre de l'usine, avec un tag unique.
+* **Comparer** un pipeline Jenkins avec ses équivalents GitHub Actions et GitLab CI.
+
+> Programme MG7080 : chapitre 5 « Intégration continue avec Jenkins et Pipeline as Code » · Objectif 4
+
+<div class="admonition note" markdown>
+<p class="admonition-title"><strong>Prérequis et modalités</strong></p>
+
+* **Environnement :** celui de l'[Atelier 00](00-installation-cluster-cloudshell.md) : AWS CloudShell, puis `ssh bootstrap`. Vous modifiez le code dans le **Terminal `bootstrap`** et suivez le pipeline dans votre **navigateur**.
+* **Fournis par le formateur :** votre identifiant et votre mot de passe Jenkins (adresse : `echo $JENKINS_URL`), votre identifiant GitLab.
+* **Créé à l'Atelier 00 :** votre jeton d'accès GitLab (exercice 1, étape 4).
+* **GitLab de l'usine :** l'adresse affichée par `echo $GITLAB_URL` (projet `padel365/padel365`).
+* Les adresses de l'usine (`$GITLAB_URL`, `$REGISTRE`) ont été enregistrées à l'[Atelier 00](00-installation-cluster-cloudshell.md) ; si `echo $GITLAB_URL` n'affiche rien, fermez puis rouvrez le terminal `bootstrap`.
+* **Branche de départ :** `pratique-5.1-depart` (pas de `Jenkinsfile`).
+* Le libellé en gras au-dessus de chaque bloc indique le terminal : **AWS CloudShell** ou **Terminal `bootstrap`**.
+
+</div>
+
+---
+
+## Contexte Métier
+
+À l'Atelier 03, l'équipe a déployé Padel365 sur Kubernetes avec Helm. Mais les images déployées sont construites **à la main** sur un poste : la semaine dernière, une image a été poussée sans que les tests aient tourné, et une autre a écrasé le tag d'un collègue. Personne ne sait plus quelle image vient de quel commit.
+
+L'équipe décide que **chaque `git push` déclenche un pipeline Jenkins** qui compile, teste, construit l'image et la publie dans le registre, avec un tag qui désigne le commit. Le pipeline est décrit dans un fichier `Jenkinsfile`, versionné avec le code : c'est le **Pipeline as Code**.
+
+Votre mission : écrire ce pipeline sur votre branche, en partant d'un pipeline minimal, et l'enrichir jusqu'à publier l'image de l'API.
+
+```text
+git push ─► GitLab ─(webhook)─► Jenkins ─► Build ─► Tests ─► Image ─► Publier ─► registre de l'usine
+```
+
+<div class="admonition tip" markdown>
+<p class="admonition-title"><strong>Mode d'emploi</strong></p>
+
+* Les encadrés rouges **« À vous de répondre »** contiennent les questions : notez vos réponses, elles sont reprises en fin d'atelier.
+* Les encadrés **« Indice »** sont repliés : ouvrez-les seulement si vous bloquez.
+* **C'est vous qui écrivez.** Un tableau vous dit ce qu'il faut obtenir ; les encadrés **« Indice »** vous aident par paliers. Cherchez d'abord. Une commande déjà vue n'est plus donnée : retrouvez-la dans le cours ou avec `--help`.
+* Remplacez partout `<prenom>` par votre prénom en minuscules, sans accent (exemple : `lea`).
+* Pour modifier un fichier sur `bootstrap` : `nano fichier`, puis `Ctrl+O` et `Entrée` pour enregistrer, `Ctrl+X` pour quitter. Dans CloudShell, collez avec `Ctrl+Maj+V`.
+
+</div>
+
+---
+
+## Étape 0 : Préparer votre branche
+
+**À faire :** ouvrez le terminal `bootstrap`.
+
+**AWS CloudShell**
+
+```bash
+# Ouvre un terminal sur bootstrap
+ssh bootstrap
+```
+
+**À faire :** clonez Padel365, placez-vous sur la branche de départ, puis créez votre branche personnelle.
+
+**Terminal `bootstrap`**
+
+```bash
+# Clone le dépôt de l'usine dans ~/padel365-ci
+git clone "$GITLAB_URL/padel365/padel365.git" ~/padel365-ci
+# Se place dans le dépôt
+cd ~/padel365-ci
+# Bascule sur la branche de départ de l'atelier
+git switch pratique-5.1-depart
+# Crée votre branche personnelle et s'y place
+git switch -c feature/ci-<prenom>
+# Liste les fichiers : aucun Jenkinsfile
+ls
+```
+
+Git demande votre identifiant GitLab, puis votre **jeton d'accès** comme mot de passe (créé à l'Atelier 00, exercice 1, étape 4). Le dépôt n'a pas de `Jenkinsfile` : c'est vous qui allez l'écrire.
+
+---
+
+## Exercice 1 : Un premier pipeline
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Un pipeline déclaratif est un fichier texte, à la racine du dépôt, que Jenkins lit à chaque exécution.
+* Un **push** sur votre branche suffit à déclencher le pipeline : le formateur a relié GitLab à Jenkins par un **webhook**.
+
+</div>
+
+### Étape 1 : Écrire le pipeline minimal
+
+**À faire :** créez le fichier `Jenkinsfile` à la racine du dépôt et recopiez-y le pipeline ci-dessous.
+
+**Terminal `bootstrap`**
+
+```bash
+# Crée et ouvre le fichier Jenkinsfile
+nano Jenkinsfile
+```
+
+```groovy
+pipeline {
+  agent { label 'docker' }
+
+  stages {
+    stage('Outils') {
+      steps {
+        echo "Pipeline de <prenom>, branche ${env.BRANCH_NAME}"
+        sh 'java -version && mvn -v && docker --version'
+      }
+    }
+  }
+}
+```
+
+| Mot-clé | Rôle |
+| :--- | :--- |
+| `pipeline` | Bloc racine d'un pipeline **déclaratif** |
+| `agent { label 'docker' }` | La machine qui exécute le pipeline : un **agent** Jenkins portant l'étiquette `docker` (Maven, Java 21 et Docker y sont installés) |
+| `stages` / `stage('…')` | Les étapes du pipeline, exécutées **dans l'ordre**, chacune affichée séparément dans Jenkins |
+| `steps` | Les commandes d'une étape : `echo` (message), `sh` (commande shell) |
+
+### Étape 2 : Pousser et observer
+
+**À faire :** commitez le `Jenkinsfile` et poussez votre branche sur GitLab.
+
+**Terminal `bootstrap`**
+
+```bash
+# Ajoute le Jenkinsfile à la zone de préparation
+git add Jenkinsfile
+# Crée le commit
+git commit -m "ci: pipeline minimal"
+# Pousse la branche et la relie à origin
+git push -u origin feature/ci-<prenom>
+```
+
+Ouvrez Jenkins dans votre navigateur, puis le job **`padel365`**. En quelques secondes, votre branche `feature/ci-<prenom>` y apparaît et un premier build démarre. Ouvrez ce build, puis son journal (**Console Output**).
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Console Output du build #1 de feature/ci-adam : le message de l'étape Outils, puis les versions de Java, Maven et Docker, et Finished: SUCCESS](img/atelier04-jenkins-console.png)
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Vous n'avez cliqué sur aucun bouton de lancement. Qu'est-ce qui a déclenché le build ?
+2. Quelle valeur a pris `${env.BRANCH_NAME}` dans le journal ? Qui l'a fournie ?
+3. Où se trouve le `Jenkinsfile` que Jenkins exécute : sur Jenkins, ou dans votre dépôt ? Quel avantage ?
+
+</div>
+
+---
+
+## Exercice 2 : Compiler et tester à chaque push
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Le pipeline rejoue **les mêmes commandes** que sur un poste, mais sur une machine propre et à chaque push : c'est l'**intégration continue**.
+* Un test qui échoue **arrête** le pipeline : rien de cassé ne va plus loin.
+
+</div>
+
+### Étape 1 : Ajouter les étapes Build et Tests
+
+**À faire :** ajoutez deux étapes après `Outils`.
+
+| Étape | Ce qu'il faut obtenir |
+| :--- | :--- |
+| `Build` | compiler et empaqueter l'API avec Maven, **sans** lancer les tests |
+| `Tests` | lancer `verify` ; publier les rapports `api/target/surefire-reports/*.xml` dans Jenkins, **même si les tests échouent** |
+
+<details class="tip" markdown>
+<summary><strong>Indice : travailler dans le dossier api</strong></summary>
+
+`dir('api') { … }` entoure les commandes d'une étape.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : les commandes Maven</strong></summary>
+
+`mvn -B package` et `mvn -B verify`. Les tests se sautent avec `-DskipTests`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : publier même en échec</strong></summary>
+
+```groovy
+post {
+  ??? { junit '???' }
+}
+```
+
+`post` se place dans l'étape, après `steps`. La condition « toujours » se dit `always`.
+
+</details>
+
+**À faire :** commitez et poussez le `Jenkinsfile` enrichi.
+
+**Terminal `bootstrap`**
+
+```bash
+# Commite le fichier modifié
+git commit -am "ci: build et tests"
+# Pousse : le webhook relance le pipeline
+git push
+```
+
+Dans Jenkins, suivez le nouveau build : les étapes `Outils`, `Build` et `Tests` s'enchaînent. À la fin, la page du build affiche un lien **Tests** (« Tests (no failures) ») : ouvrez-le.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Page Tests d'un build vert : 13 tests passés, répartis en trois paquets](img/atelier04-jenkins-tests.png)
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Combien de tests ont été exécutés ? Dans quelles classes ?
+2. Pourquoi `mvn package` est-il lancé avec `-DskipTests` dans l'étape `Build` ?
+
+</div>
+
+### Étape 2 : Casser un test, puis le réparer
+
+Vous allez simuler l'erreur d'un développeur : un test qui attend un mauvais résultat. La modification du code de test est fournie, elle tient en une commande.
+
+**À faire :** introduisez la régression, vérifiez-la avec `git diff`, puis committez, poussez et observez le pipeline.
+
+**Terminal `bootstrap`**
+
+```bash
+# Fait attendre au test « victoire_en_deux_sets » la victoire de l'équipe B au lieu de A
+sed -i '/"6-4 6-3"/s/Equipe.A/Equipe.B/' api/src/test/java/fr/padel365/match/ScoreTest.java
+```
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu de <code>git diff</code></strong></summary>
+
+Une seule ligne change, une seule lettre aussi :
+
+```diff
+-        assertThat(Score.lire("6-4 6-3").gagnant()).isEqualTo(Equipe.A);
++        assertThat(Score.lire("6-4 6-3").gagnant()).isEqualTo(Equipe.B);
+```
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : committer et pousser</strong></summary>
+
+Mêmes commandes qu'à l'Atelier 01 ; un message de type `test:` convient.
+
+</details>
+
+Le build passe au **rouge** : l'étape `Tests` échoue et la suite du pipeline n'est pas exécutée. Lisez la cause dans **Tests**.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Page Tests du build rouge : 1 test en échec, victoire_en_deux_sets de fr.padel365.match.ScoreTest, marqué Regression](img/atelier04-jenkins-test-echoue.png)
+
+</details>
+
+**À faire :** annulez le commit fautif **sans le supprimer de l'historique**, puis poussez.
+
+<details class="tip" markdown>
+<summary><strong>Indice : annuler</strong></summary>
+
+La commande a été vue à l'Atelier 01 ; `HEAD` désigne le dernier commit.
+
+</details>
+
+Le build suivant repasse au vert.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Page de la branche feature/ci-adam dans Jenkins : le build rouge #3, puis le build #4 de nouveau vert ; la courbe Test Result Trend montre la régression](img/atelier04-jenkins-branche.png)
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Qui a prévenu l'équipe de la régression, et combien de temps après le push ?
+2. Pourquoi `git revert` plutôt que `git reset` sur une branche déjà poussée ?
+
+</div>
+
+---
+
+## Exercice 3 : Construire et publier l'image
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* L'image publiée est l'**artefact** du pipeline : elle porte un tag unique, qui relie l'image au commit.
+* Les secrets (identifiants du registre) restent dans Jenkins : le `Jenkinsfile` ne contient que leur **identifiant**.
+
+</div>
+
+### Étape 1 : Nommer l'image
+
+**À faire :** ajoutez, après la ligne `agent`, un bloc `environment` qui définit :
+
+| Variable | Valeur |
+| :--- | :--- |
+| `REGISTRY_HOST` | la variable d'environnement `PADEL365_REGISTRY_HOST`, réglée dans Jenkins par le formateur |
+| `TAG` | `ci-<prenom>-` suivi des 8 premiers caractères du commit |
+| `IMAGE_API` | le nom complet : registre, `padel365/padel365/api`, puis le tag |
+
+<details class="tip" markdown>
+<summary><strong>Indice : lire une variable de Jenkins</strong></summary>
+
+`env.NOM`, dans une chaîne à guillemets **doubles** : `"${env.NOM}"`. Le commit est `env.GIT_COMMIT`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : les 8 premiers caractères</strong></summary>
+
+`.take(8)` sur une chaîne.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le squelette</strong></summary>
+
+```groovy
+environment {
+  REGISTRY_HOST = "???"
+  TAG           = "ci-<prenom>-${???}"
+  IMAGE_API     = "${???}/padel365/padel365/api:${???}"
+}
+```
+
+</details>
+
+### Étape 2 : Construire l'image
+
+Ajoutez une étape `Image` après `Tests`. Écrivez vous-même la commande : c'est celle de l'[Atelier 02](02-conteneurisation-docker.md), avec le nom `$IMAGE_API` et le dossier `api/`.
+
+```groovy
+    stage('Image') {
+      steps {
+        sh '???'
+      }
+    }
+```
+
+<details class="tip" markdown>
+<summary><strong>Indice : la commande de construction</strong></summary>
+
+`docker build -t <nom de l'image> <dossier contenant le Dockerfile>`. Avec des guillemets simples, `$IMAGE_API` est remplacée par le shell de l'agent, pas par Jenkins.
+
+</details>
+
+### Étape 3 : Publier l'image
+
+**À faire :** ajoutez l'étape `Publier`, puis un bloc final.
+
+| Où | Ce qu'il faut obtenir |
+| :--- | :--- |
+| Étape `Publier` | se connecter au registre avec le credential `registry` (type identifiant + mot de passe), puis publier l'image |
+| Fin du pipeline | en cas de **succès**, archiver `api/target/padel365-api.jar` ; **toujours**, se déconnecter du registre |
+
+<details class="tip" markdown>
+<summary><strong>Indice : utiliser un credential</strong></summary>
+
+```groovy
+withCredentials([usernamePassword(credentialsId: '???',
+    usernameVariable: 'U', passwordVariable: 'P')]) {
+  sh '???'
+}
+```
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : se connecter sans afficher le mot de passe</strong></summary>
+
+`echo $P | docker login <registre> -u <identifiant> --password-stdin`, entre guillemets **simples**.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le bloc final</strong></summary>
+
+`post`, au même niveau que `stages`, avec `success { … }` et `always { … }`. Pour archiver : `archiveArtifacts '…'`.
+
+</details>
+
+<div class="admonition warning" markdown>
+<p class="admonition-title"><strong>Les guillemets simples protègent le secret</strong></p>
+
+Écrivez `sh 'echo $P | …'` avec des guillemets **simples** : c'est le shell qui lit `$P`, et Jenkins masque sa valeur dans le journal. Avec des guillemets doubles, Groovy insérerait le mot de passe en clair dans la commande, et Jenkins le signalerait comme une fuite possible.
+
+</div>
+
+**À faire :** commitez et poussez le pipeline complet.
+
+**Terminal `bootstrap`**
+
+```bash
+# Commite le Jenkinsfile complet
+git commit -am "ci: image et publication"
+# Pousse : le pipeline construit et publie l'image
+git push
+```
+
+### Étape 4 : Vérifier l'image publiée
+
+Dans le journal du build, relevez la ligne `docker push` et le tag publié. **À faire :** récupérez l'image publiée depuis `bootstrap`, comme le fera Kubernetes, et comparez son tag à votre dernier commit.
+
+**Terminal `bootstrap`**
+
+```bash
+# Se connecte au registre de l'usine (identifiant GitLab + jeton)
+docker login $REGISTRE
+# Télécharge votre image depuis le registre
+docker pull $REGISTRE/padel365/padel365/api:ci-<prenom>-<8 premiers caractères du commit>
+# Affiche l'identifiant complet de votre dernier commit
+git log -1 --format=%H
+```
+
+`docker login` demande votre identifiant GitLab et votre jeton (portées `read_registry` et `write_registry`).
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Comment savez-vous, à partir du seul tag de l'image, de quel commit elle vient ?
+2. Le `Jenkinsfile` contient-il le mot de passe du registre ? Où est-il stocké ?
+3. Sur la page du build, quel autre artefact Jenkins a-t-il conservé ? À quoi sert-il ?
+
+</div>
+
+---
+
+## Exercice 4 : Jenkins, GitHub Actions, GitLab CI
+
+Le même pipeline, réduit à « compiler et tester à chaque push », s'écrit ainsi dans les trois outils :
+
+**Jenkins (`Jenkinsfile`)**
+
+```groovy
+pipeline {
+  agent { label 'docker' }
+  stages {
+    stage('Tests') {
+      steps {
+        dir('api') { sh 'mvn -B verify' }
+      }
+    }
+  }
+}
+```
+
+**GitHub Actions (`.github/workflows/ci.yml`)**
+
+```yaml
+on: push
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: mvn -B verify
+        working-directory: api
+```
+
+**GitLab CI (`.gitlab-ci.yml`)**
+
+```yaml
+tests:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  script:
+    - cd api && mvn -B verify
+```
+
+| Notion | Jenkins | GitHub Actions | GitLab CI |
+| :--- | :--- | :--- | :--- |
+| Fichier du pipeline | `Jenkinsfile` (racine) | `.github/workflows/*.yml` | `.gitlab-ci.yml` (racine) |
+| Déclencheur | webhook du dépôt, scan de branches | `on: push`, `on: pull_request`… | push, Merge Request, planification |
+| Machine d'exécution | **agent** (`agent { label … }`) | **runner** (`runs-on`) | **runner** (`image:` Docker) |
+| Unité de travail | `stage`, exécutées dans l'ordre | `job`, **en parallèle** sauf `needs:` | `job` regroupés par `stage` |
+| Condition | `when { branch 'main' }` | `if:` / filtres `branches:` | `rules:` |
+| Secrets | Credentials Jenkins (`withCredentials`) | `secrets.NOM` | variables CI/CD masquées |
+| Artefact | `archiveArtifacts`, `junit` | `actions/upload-artifact` | `artifacts:` |
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Le `Jenkinsfile` complet de Padel365 (branche `main`) contient `when { branch 'main' }` sur l'étape `Publier`. Sur votre branche `feature/ci-<prenom>`, cette étape s'exécuterait-elle ? Quel est l'équivalent dans GitHub Actions ?
+2. Votre équipe héberge déjà son code sur GitLab. Quel argument pour GitLab CI ? Et pour garder Jenkins ?
+
+</div>
+
+<details class="tip" markdown>
+<summary><strong>Pour aller plus loin : l'image du frontend et les étapes en parallèle</strong></summary>
+
+Ajoutez une variable `IMAGE_WEB` et construisez aussi l'image `web/`. Les deux constructions sont indépendantes : placez-les dans un bloc `parallel` à l'intérieur de l'étape `Image`, comme deux jobs GitHub Actions sans `needs:`.
+
+```groovy
+    stage('Image') {
+      parallel {
+        stage('API') { steps { sh 'docker build -t $IMAGE_API api/' } }
+        stage('Web') { steps { sh 'docker build -t $IMAGE_WEB web/' } }
+      }
+    }
+```
+
+</details>
+
+---
+
+## À retenir
+
+* Le pipeline est du **code** : le `Jenkinsfile` vit dans le dépôt, évolue sur une branche et se relit en Merge Request comme le reste.
+* Un **webhook** GitLab déclenche le pipeline à chaque push : compiler et tester ne dépend plus de la mémoire de chacun.
+* Les étapes (`stage`) s'enchaînent dans l'ordre ; une étape qui échoue **arrête** la chaîne : un test cassé ne produit pas d'image.
+* L'**artefact** publié (image, jar) porte un tag unique qui le relie à son commit.
+* Les secrets restent dans Jenkins (`withCredentials`), jamais dans le `Jenkinsfile`, et passent au shell entre guillemets simples.
+
+Chaque push produit désormais une image testée et tracée. Reste un geste manuel en amont : les environnements de recette qui accueillent ces images sont encore montés à la main dans la console AWS, et divergent d'une fois sur l'autre. L'Atelier 05 les décrit en **code** avec OpenTofu et Ansible.
+
+---
+
+## Critères de Validation (Checklist)
+
+- [ ] `Jenkinsfile` est à la racine de votre branche `feature/ci-<prenom>`, avec les étapes `Outils`, `Build`, `Tests`, `Image` et `Publier`.
+- [ ] Un `git push` déclenche un build de `feature/ci-<prenom>` dans le job `padel365`, sans clic.
+- [ ] Le build avec un test cassé est rouge et s'arrête à l'étape `Tests` ; le build suivant (`git revert`) est vert.
+- [ ] La page du dernier build affiche les résultats de tests et le jar archivé.
+- [ ] `docker pull $REGISTRE/padel365/padel365/api:ci-<prenom>-<commit>` récupère votre image depuis `bootstrap`.
+- [ ] Vous savez situer `agent`, `stage`, `when` et `withCredentials` par rapport à leurs équivalents GitHub Actions et GitLab CI.

@@ -1,0 +1,39 @@
+pipeline {
+  agent { label 'docker' }
+
+  environment {
+    REGISTRY_HOST = "${env.PADEL365_REGISTRY_HOST}"
+    TAG           = "ci-lea-${env.GIT_COMMIT.take(8)}"
+    IMAGE_API     = "${REGISTRY_HOST}/padel365/padel365/api:${TAG}"
+  }
+
+  stages {
+    stage('Outils') {
+      steps { sh 'java -version && mvn -v && docker --version' }
+    }
+    stage('Build') {
+      steps { dir('api') { sh 'mvn -B -DskipTests package' } }
+    }
+    stage('Tests') {
+      steps { dir('api') { sh 'mvn -B verify' } }
+      post { always { junit 'api/target/surefire-reports/*.xml' } }
+    }
+    stage('Image') {
+      steps { sh 'docker build -t $IMAGE_API api/' }
+    }
+    stage('Publier') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'registry',
+            usernameVariable: 'U', passwordVariable: 'P')]) {
+          sh 'echo $P | docker login $REGISTRY_HOST -u $U --password-stdin'
+          sh 'docker push $IMAGE_API'
+        }
+      }
+    }
+  }
+
+  post {
+    success { archiveArtifacts artifacts: 'api/target/padel365-api.jar', fingerprint: true }
+    always  { sh 'docker logout $REGISTRY_HOST || true' }
+  }
+}

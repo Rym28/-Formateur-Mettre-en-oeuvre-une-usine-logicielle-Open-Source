@@ -1,0 +1,510 @@
+# Atelier 07 : DevSecOps, qualité et sécurité dans le pipeline
+
+### Objectifs Pédagogiques :
+* **Analyser** la qualité du code de l'API avec SonarQube et **interpréter** le Quality Gate.
+* **Détecter** une vulnérabilité critique dans une image avec Trivy, puis la **corriger**.
+* **Générer** l'inventaire logiciel (SBOM) d'une image et l'**interroger**.
+* **Signer** une image avec Cosign, **vérifier** sa signature et **constater** qu'une image remplacée est refusée.
+* **Situer** chacun de ces contrôles dans le pipeline Jenkins.
+
+> Programme MG7080 : chapitre 8 « DevSecOps » · Objectif 7
+
+<div class="admonition note" markdown>
+<p class="admonition-title"><strong>Prérequis et modalités</strong></p>
+
+* **Environnement :** celui de l'[Atelier 00](00-installation-cluster-cloudshell.md). Trivy, Cosign et Docker sont prêts sur `bootstrap`.
+* **Fournis par le formateur :** un **jeton d'analyse** SonarQube ; votre identifiant GitLab.
+* **Créé à l'Atelier 00 :** votre jeton d'accès GitLab (exercice 1, étape 4).
+* Les adresses de l'usine (`$GITLAB_URL`, `$REGISTRE`) ont été enregistrées à l'[Atelier 00](00-installation-cluster-cloudshell.md) ; si `echo $GITLAB_URL` n'affiche rien, fermez puis rouvrez le terminal `bootstrap`.
+* **Branche de départ :** `pratique-8.1-depart`. Elle contient une dépendance **volontairement vulnérable**.
+
+</div>
+
+---
+
+## Contexte Métier
+
+Depuis l'Atelier 06, un commit suffit pour déployer. La semaine dernière, une bibliothèque contenant une faille connue est partie en production en quatre minutes : personne ne l'avait vue passer. Et quand le client a demandé « êtes-vous concernés par cette faille ? », il a fallu deux jours pour répondre.
+
+L'équipe applique le **shift-left** : chercher les problèmes le plus tôt possible, là où ils coûtent le moins.
+
+```text
+Code --SonarQube--> Image --Trivy--> Registre --SBOM + signature--> Déploiement (image vérifiée)
+```
+
+| Outil | Question à laquelle il répond |
+| :--- | :--- |
+| **SonarQube** | Notre code est-il propre, testé, sans défaut évident ? |
+| **Trivy** | Nos dépendances et notre image contiennent-elles des failles connues ? |
+| **SBOM** | De quoi l'image est-elle faite ? |
+| **Cosign** | Cette image est-elle bien la nôtre, sans modification ? |
+
+<div class="admonition tip" markdown>
+<p class="admonition-title"><strong>Mode d'emploi</strong></p>
+
+* **C'est vous qui écrivez.** Un tableau vous dit ce qu'il faut obtenir ; les encadrés **« Indice »** vous aident par paliers. Cherchez d'abord. Une commande déjà vue n'est plus donnée : retrouvez-la dans le cours ou avec `--help`.
+
+Remplacez `<prenom>` par votre prénom (minuscules, sans accent). Répondez aux encadrés rouges avant d'ouvrir les « Résultat attendu ».
+
+</div>
+
+---
+
+## Étape 0 : Préparer l'environnement
+
+**À faire :** ouvrez un terminal sur `bootstrap`.
+
+**AWS CloudShell**
+
+```bash
+# Ouvre une session SSH sur bootstrap
+ssh bootstrap
+```
+
+**À faire :** récupérez Padel365 et placez-vous sur la branche de départ.
+
+**Terminal `bootstrap`**
+
+```bash
+# Clone le dépôt s'il n'est pas déjà là
+[ -d ~/padel365 ] || git clone "$GITLAB_URL/padel365/padel365.git" ~/padel365
+# Entre dans le dépôt
+cd ~/padel365
+# Met de côté d'éventuels restes d'un atelier précédent
+git stash -u
+# Récupère les branches à jour
+git fetch origin
+# Se place sur la branche de départ
+git switch pratique-8.1-depart
+```
+
+**À faire :** préparez le nom de votre image et connectez Docker au registre de l'usine.
+
+**Terminal `bootstrap`**
+
+```bash
+# Nom complet de votre image
+export IMAGE=$REGISTRE/padel365/padel365/api:secu-<prenom>
+# Connexion au registre (jeton GitLab comme mot de passe)
+docker login $REGISTRE -u <votre identifiant GitLab>
+```
+
+**À faire :** construisez l'image de départ ; elle servira à l'exercice 2.
+
+**Terminal `bootstrap`**
+
+```bash
+# Construit l'image de l'API
+docker build -t $IMAGE api/
+```
+
+<details class="warning" markdown>
+<summary><strong>Nouveau terminal ?</strong></summary>
+
+Refaites `cd ~/padel365` et l'`export IMAGE=…`.
+
+</details>
+
+---
+
+## Exercice 1 : Analyser le code avec SonarQube
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* SonarQube lit le **code source** et le rapport de tests ; il juge l'ensemble par un **Quality Gate** : passé ou refusé.
+
+</div>
+
+### Étape 1 : Lancer l'analyse
+
+**À faire :** lancez les tests et l'analyse dans un conteneur Maven, sous votre propre clé de projet.
+
+**Terminal `bootstrap`**
+
+```bash
+# Adresse de SonarQube, enregistrée à l'Atelier 00
+export SONAR_HOST_URL=$SONAR_URL
+# Saisie masquée du jeton d'analyse
+read -rsp "Jeton SonarQube : " SONAR_TOKEN; echo; export SONAR_TOKEN
+# Compile, teste (couverture JaCoCo), envoie l'analyse et attend le verdict
+docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cache:/root/.m2 -w /src \
+  maven:3.9-eclipse-temurin-21 \
+  mvn -B -q verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+  -Dsonar.projectKey=padel365-<prenom> -Dsonar.projectName=padel365-<prenom> -Dsonar.qualitygate.wait=true
+```
+
+### Étape 2 : Lire le rapport
+
+**À faire :** ouvrez SonarQube dans votre navigateur, puis le projet `padel365-<prenom>`.
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Le Quality Gate est-il passé ? Quelle est la couverture de tests ?
+2. Combien de problèmes l'onglet **Issues** affiche-t-il ? S'il y en a, choisissez-en un : dans quel fichier, à quelle ligne, et pourquoi est-ce un problème ? S'il n'y en a aucun, le Quality Gate garantit-il pour autant que l'application est sûre ?
+3. SonarQube a-t-il signalé la dépendance vulnérable ? Pourquoi ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Projet padel365-adam dans SonarQube, onglet Overall Code : Quality Gate Passed, aucun problème ouvert, couverture 54,1 %](img/atelier07-sonarqube-projet.png)
+
+Les chiffres varient selon la version du code et des règles : seul compte le verdict du Quality Gate.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : l'analyse échoue</strong></summary>
+
+* `401` / `Not authorized` : jeton erroné ou expiré.
+* `429 Too Many Requests` : Maven Central limite le réseau ; patientez quelques minutes et relancez. Passez à l'exercice 2 en attendant.
+
+</details>
+
+---
+
+## Exercice 2 : Trouver et corriger une vulnérabilité
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Votre code peut être parfait et votre image dangereuse : elle contient aussi des bibliothèques et un système.
+* Un contrôle n'est utile que s'il **bloque** : c'est le code retour de la commande qui arrête le pipeline.
+
+</div>
+
+### Étape 1 : Scanner l'image
+
+**À faire :** construisez la commande `trivy image` qui analyse `$IMAGE` et respecte ces exigences, puis affichez son code retour.
+
+| Exigence |
+| :--- |
+| ne chercher que les vulnérabilités (pas les secrets) |
+| ne garder que les niveaux élevé et critique |
+| ignorer celles qui n'ont pas de correctif |
+| **échouer** (code 1) si une vulnérabilité reste |
+
+<details class="tip" markdown>
+<summary><strong>Indice : les options</strong></summary>
+
+`trivy image --help` : cherchez `--scanners`, `--severity`, `--ignore-unfixed`, `--exit-code`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le code retour</strong></summary>
+
+`echo $?`, immédiatement après la commande.
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Quelle bibliothèque est en cause ? Quel est l'identifiant de la faille (CVE) et sa gravité ?
+2. Quelle version est installée ? Laquelle corrige ?
+3. Que ferait Jenkins à ce moment-là ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+```text
+org.apache.commons:commons-text (app.jar)   CVE-2022-42889   CRITICAL   fixed   1.9   1.10.0
+```
+
+La liste peut contenir d'autres failles : la base de Trivy s'enrichit chaque jour.
+
+Dans le terminal, le rapport complet et le code retour :
+
+![Terminal bootstrap : trivy image trouve CVE-2022-42889, CRITICAL, commons-text 1.9 corrigée en 1.10.0 ; echo $? affiche 1](img/atelier07-scan-avant.png)
+
+</details>
+
+### Étape 2 : Corriger
+
+La correction revient à l'équipe de développement : passer `commons-text` de la version `1.9` à la version `1.10.0`, celle que donne la colonne *Fixed Version* du rapport. Elle est fournie, en une commande.
+
+**Terminal `bootstrap`**
+
+```bash
+# Monte commons-text en 1.10.0 dans le fichier des dépendances de l'API
+sed -i 's#<version>1.9</version>#<version>1.10.0</version>#' api/pom.xml
+# Vérifie : la ligne sous commons-text doit indiquer 1.10.0
+grep -n -A1 "commons-text" api/pom.xml
+```
+
+**À faire :** reconstruisez l'image sous le même nom, relancez votre commande de l'étape 1 et prouvez qu'elle renvoie maintenant `0`.
+
+<details class="tip" markdown>
+<summary><strong>Indice : reconstruire</strong></summary>
+
+La commande `docker build` du début de l'atelier (étape 0), avec le même `$IMAGE` : Docker remplace l'ancienne image.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : d'autres vulnérabilités restent</strong></summary>
+
+Si elles ne concernent pas `commons-text`, elles ont été publiées depuis la préparation de l'atelier : demandez au formateur. Une exception assumée se consigne dans `.trivyignore`, avec une justification, un responsable et une date de revue.
+
+</details>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+La même commande renvoie maintenant `0` : dans un pipeline, l'étape passerait.
+
+![Terminal bootstrap : pom.xml passé en 1.10.0, image reconstruite, trivy ne trouve plus rien dans app.jar ; echo $? affiche 0](img/atelier07-scan-apres.png)
+
+</details>
+
+### Étape 3 : Chercher des secrets oubliés
+
+**À faire :** avec Trivy, cherchez cette fois des **secrets** dans tout le dépôt, hors ligne, en échouant si vous en trouvez. Vérifiez que votre commande fonctionne vraiment : créez un fichier contenant une fausse clé, relancez, puis supprimez-le.
+
+<details class="tip" markdown>
+<summary><strong>Indice : la sous-commande</strong></summary>
+
+`trivy fs` analyse un dossier (`.`). Options : `--scanners secret`, `--offline-scan`, `--exit-code`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : une fausse clé détectable</strong></summary>
+
+Une clé d'accès AWS : `AKIA` suivi de 16 majuscules ou chiffres (les exemples publics connus sont ignorés par Trivy : inventez-la).
+
+</details>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Trivy masque la valeur de la clé (`****`) : le rapport lui-même ne doit pas diffuser le secret. N'oubliez pas de supprimer le fichier.
+
+![Terminal bootstrap : dépôt sans secret, code 0 ; avec un fichier fuite.txt contenant une fausse clé AWS, Trivy la signale en CRITICAL, code 1](img/atelier07-secrets.png)
+
+</details>
+
+---
+
+## Exercice 3 : Inventorier et signer l'image
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Le **SBOM** répond en une seconde à « sommes-nous concernés par cette faille ? ».
+* On signe une **empreinte** (`sha256:…`), jamais un tag : un tag peut être déplacé vers une autre image.
+
+</div>
+
+### Étape 1 : Générer le SBOM
+
+**À faire :** produisez l'inventaire de `$IMAGE` au format CycloneDX dans `sbom.cdx.json`. Puis, avec `jq`, répondez : combien de composants ? Contient-il `commons-text`, et en quelle version ?
+
+<details class="tip" markdown>
+<summary><strong>Indice : générer</strong></summary>
+
+Toujours `trivy image`, avec `--format` et `-o`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : interroger</strong></summary>
+
+Les composants sont dans le tableau `.components`. `length` compte ; `select(.name=="…")` filtre ; `.version` lit la version.
+
+</details>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Le nombre de composants peut varier légèrement selon l'image.
+
+![Terminal bootstrap : SBOM CycloneDX généré, 169 composants, commons-text en version 1.10.0](img/atelier07-sbom.png)
+
+</details>
+
+### Étape 2 : Publier et signer
+
+**À faire :** publiez l'image et relevez son empreinte.
+
+**Terminal `bootstrap`**
+
+```bash
+# Publie l'image dans le registre de l'usine
+docker push $IMAGE
+# Référence par empreinte : registre/image@sha256:…
+export REF=$(docker inspect --format '{{index .RepoDigests 0}}' $IMAGE)
+# Affiche la référence
+echo $REF
+```
+
+**À faire :** créez votre paire de clés, puis signez l'image et attachez-lui son SBOM.
+
+**Terminal `bootstrap`**
+
+```bash
+# Saisie masquée du mot de passe de la clé, gardé pour les commandes suivantes
+read -rsp "Mot de passe de la clé : " COSIGN_PASSWORD; echo; export COSIGN_PASSWORD
+# Crée cosign.key (privée, à garder) et cosign.pub (publique, à diffuser)
+cosign generate-key-pair
+# Configuration sans journal public : rien n'est publié hors de l'usine
+cosign signing-config create > sans-journal.json
+# Signe l'empreinte de l'image
+cosign sign --yes --key cosign.key --signing-config sans-journal.json $REF
+# Attache le SBOM, lui aussi signé
+cosign attest --yes --key cosign.key --signing-config sans-journal.json --type cyclonedx --predicate sbom.cdx.json $REF
+```
+
+<div class="admonition warning" markdown>
+<p class="admonition-title"><strong>Pourquoi <code>sans-journal.json</code> ?</strong></p>
+
+Par défaut, Cosign inscrit chaque signature dans un journal **public et définitif** (Sigstore). C'est une force pour un logiciel open source, mais une fuite d'information pour un projet interne. Ne versionnez jamais `cosign.key`.
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Votre empreinte `sha256:…` est différente. Gardez `$REF` : c'est elle que vous vérifierez.
+
+![Terminal bootstrap : image publiée, référence par empreinte sha256, clés Cosign créées, image signée et SBOM attaché](img/atelier07-signer.png)
+
+</details>
+
+### Étape 3 : Vérifier
+
+**À faire :** vérifiez la signature de `$REF` avec la clé **publique**. Comme il n'y a pas de journal public, ajoutez `--insecure-ignore-tlog=true`.
+
+<details class="tip" markdown>
+<summary><strong>Indice : la commande</strong></summary>
+
+`cosign verify --help`. La clé passe par `--key`.
+
+</details>
+
+**À faire :** jouez l'attaquant : remplacez l'image derrière **le même tag** par une image différente, publiez-la, puis vérifiez **par le tag** et **par l'empreinte d'origine**.
+
+<details class="tip" markdown>
+<summary><strong>Indice : fabriquer une image différente</strong></summary>
+
+`docker build --label attaque=oui` suffit : une étiquette change l'empreinte.
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Que répond Cosign pour le tag ? Pour l'empreinte d'origine ? Expliquez.
+2. La signature garantit-elle que l'image est sans faille ?
+3. Une nouvelle faille touche une bibliothèque. Comment savoir en une minute quelles images de l'entreprise sont concernées ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Le tag `secu-<prenom>` désigne maintenant l'image de l'attaquant (nouvelle empreinte, non signée) : Cosign la refuse. L'empreinte d'origine reste signée et vérifiable.
+
+![Terminal bootstrap : signature vérifiée par l'empreinte ; après remplacement de l'image derrière le même tag, la vérification par le tag échoue (no signatures found, code 10) et celle par l'empreinte d'origine réussit (code 0)](img/atelier07-verifier-attaque.png)
+
+</details>
+
+---
+
+## Exercice 4 : Écrire la porte de sécurité du pipeline
+
+**À faire :** dans le `Jenkinsfile`, où les étapes de sécurité ont été retirées, écrivez une étape `Scan` qui :
+
+| Exigence |
+| :--- |
+| se place **après** la construction des images et **avant** la publication |
+| cherche les secrets du dépôt |
+| applique votre commande de l'exercice 2 à `$IMAGE_API` **et** à `$IMAGE_WEB` |
+| arrête le pipeline au premier échec |
+
+<details class="tip" markdown>
+<summary><strong>Indice : la forme d'une étape</strong></summary>
+
+```groovy
+stage('???') {
+  steps {
+    sh '???'
+  }
+}
+```
+
+Une commande en échec (code différent de 0) arrête l'étape.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : deux images, une commande</strong></summary>
+
+```groovy
+sh '''
+  for img in $IMAGE_API $IMAGE_WEB; do
+    ???
+  done
+'''
+```
+
+</details>
+
+**À faire :** comparez ensuite votre étape à celle de l'équipe.
+
+**Terminal `bootstrap`**
+
+```bash
+# Étapes du pipeline de référence
+git show origin/main:Jenkinsfile | grep "stage("
+# Son étape Scan
+git show origin/main:Jenkinsfile | sed -n "/stage('Scan')/,/stage('Publier')/p"
+```
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Pourquoi le scan précède-t-il la publication ?
+2. Quelles différences voyez-vous avec votre étape ? Lesquelles comptent ?
+3. Quelle instruction, dans le pipeline de référence, arrête tout si le Quality Gate est refusé ?
+
+</div>
+
+**À faire :** nettoyez votre poste : la clé privée ne doit pas y rester.
+
+**Terminal `bootstrap`**
+
+```bash
+# Supprime les clés, le SBOM et la configuration de signature
+rm -f cosign.key cosign.pub sbom.cdx.json sans-journal.json
+# Oublie les mots de passe du terminal
+unset SONAR_TOKEN COSIGN_PASSWORD
+```
+
+---
+
+## À retenir
+
+* **Shift-left** : plus un défaut est trouvé tôt, moins il coûte.
+* SonarQube juge **votre code** ; Trivy juge **ce que vous embarquez** (bibliothèques, système).
+* Un contrôle qui ne renvoie pas d'erreur ne protège pas : `--exit-code 1`, Quality Gate bloquant.
+* Le **SBOM** dit de quoi l'image est faite ; la **signature** dit d'où elle vient. Aucun des deux ne remplace l'autre.
+* On signe et on déploie une **empreinte**, pas un tag.
+
+Le pipeline ne laisse plus passer une faille connue. Mais une fois l'application en production, personne ne voit si elle répond lentement ou renvoie des erreurs. L'Atelier 08 lui donne des yeux : l'**observabilité**.
+
+---
+
+## Critères de Validation (Checklist)
+
+- [ ] Le projet `padel365-<prenom>` existe dans SonarQube, avec un verdict de Quality Gate.
+- [ ] Le premier scan Trivy renvoie `1` et cite `CVE-2022-42889` ; après correction, elle a disparu.
+- [ ] `jq` affiche la version corrigée de `commons-text` dans le SBOM.
+- [ ] `cosign verify` réussit sur l'empreinte signée et échoue (`no signatures found`) sur le tag remplacé.
+- [ ] Votre étape `Scan` est écrite, au bon endroit du `Jenkinsfile`.

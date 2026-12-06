@@ -1,0 +1,19 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: padel365-api
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: padel365
+      rules:
+        - alert: Padel365TauxErreursEleve
+          expr: |
+            sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5m]))
+              / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m])) > 0.05
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Padel365 : plus de 5 % de réponses 5xx"

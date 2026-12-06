@@ -1,0 +1,52 @@
+# usine-supervision : seul Caddy (80/443) est ouvert sur Internet
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: always
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+
+  prometheus:
+    image: prom/prometheus:v3.4.0
+    restart: always
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./k8s:/etc/prometheus/k8s:ro   # clusters Kubernetes (facultatif)
+      - prometheus_data:/prometheus
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.27.0
+    restart: always
+
+  node-exporter:
+    image: prom/node-exporter:v1.9.1
+    restart: always
+    pid: host
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro,rslave"]
+
+  grafana:
+    image: grafana/grafana:12.0.0
+    restart: always
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD}
+      GF_SERVER_ROOT_URL: https://${GRAFANA_HOST}/
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./datasource.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./provider.yaml:/etc/grafana/provisioning/dashboards/usine.yaml:ro
+      - ./usine.json:/var/lib/grafana-dashboards/usine.json:ro
+      - ./campus.json:/var/lib/grafana-dashboards/campus.json:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  caddy_data:
+  prometheus_data:
+  grafana_data:

@@ -1,0 +1,164 @@
+# Corrigé formateur — Atelier 02 : Conteneuriser Padel365 avec Docker
+
+> Confidentiel : à diffuser uniquement en fin d'atelier. Chapitre 3 du programme MG7080, objectif 3. Durée : 1 h 10 (le stagiaire retrouve lui-même les commandes déjà vues).
+
+## Déroulé minuté
+
+| Durée | Séquence |
+| :--- | :--- |
+| 5 min | Étape 0 : `ssh bootstrap`, clone, branche de départ |
+| 30 min | Exercice 1 : présentation orale de « Comprendre l'application », fiche, lecture et construction en arrière-plan de `Dockerfile.simple`, `.dockerignore`, squelette multi-stage, construction, comparaison |
+| 10 min | Exercice 2 : cache (`--progress=plain` à trouver), API lancée seule |
+| 22 min | Exercice 3 : squelette de `compose.yaml` complété, lancement, `/api/version`, persistance (`down -v` à trouver) |
+| 3 min | « À retenir », transition vers l'Atelier 03 |
+
+Les constructions Maven sont le poste le plus long : c'est pourquoi `Dockerfile.simple` est construit **en arrière-plan** pendant l'écriture du multi-stage. Mesuré sur `bootstrap` (`t3.large`) le 4 décembre 2026 : 78 s pour le premier build multi-stage, mené en parallèle de `simple` (terminé dans la même minute) ; images de 417 Mo (`dev`) et 1,13 Go (`simple`).
+
+## Ce que le stagiaire doit trouver
+
+Le stagiaire écrit lui-même ; aider en renvoyant à l'indice, à la référence Docker ou à `--help`, jamais à la solution. L'énoncé ne donne une commande qu'à sa première apparition. Version retenue le 5 décembre 2026 : **aucune compétence de développeur requise, ni du stagiaire (profil ops) ni du formateur**.
+
+1. Encadré « Comprendre l'application » (schéma code source → Maven + JDK → JAR → JRE, glossaire avec équivalents ops, analogie : Maven et JDK = la cuisine, JAR = le plat, JRE = le micro-ondes) et fiche de l'application. **Présenter l'encadré à l'oral avant de lancer l'atelier** (groupe de 3 : pas de binômes, le formateur passe voir chacun).
+2. `api/Dockerfile.simple` est **fourni** (branche de départ) : le stagiaire le lit, ligne à ligne en regard de la fiche, et le construit en arrière-plan.
+3. Le Dockerfile multi-stage et `compose.yaml` sont des **squelettes** dans l'énoncé. Tout ce qui touche à Java (commandes Maven, chemin du JAR, utilisateur Alpine) est déjà écrit : le stagiaire complète les deux images (`FROM ???`) et écrit trois instructions simples d'après la fiche : `COPY --from=build …`, `USER 10001`, `EXPOSE 8080`. `HEALTHCHECK` et `ENTRYPOINT` sont fournis.
+
+**Exercice 1, étape 1** : 1. Construire : JDK, Maven, la commande `mvn`. Exécuter : un JRE et le JAR. 2. Ni Maven ni JDK : un JRE suffit. C'est l'idée du multi-stage. Aucune question ne porte sur le code ou sur Java (choix du 5 décembre 2026).
+
+**Exercice 1, étape 2** : 1. `RUN` s'exécute une fois, pendant `docker build`, et son résultat est enregistré dans l'image ; `CMD` s'exécute à chaque démarrage d'un conteneur. 2. `FROM maven…` (Maven et JDK), `COPY . .` (les sources) et `RUN mvn…` : inutiles en production, ils resteront pourtant dans l'image.
+
+**Lignes attendues** : `FROM maven:3.9-eclipse-temurin-21 AS build`, `FROM eclipse-temurin:21-jre-alpine`, `COPY --from=build /src/target/padel365-api.jar app.jar`, `USER 10001`, `EXPOSE 8080`.
+
+**Erreurs fréquentes** : `COPY target/padel365-api.jar app.jar` sans `--from=build` (`not found` : `.dockerignore` exclut `target/`, et le JAR est dans l'étape de construction) ; `COPY --from=maven…` au lieu du nom d'étape `build` ; `USER app` au lieu de `10001` (accepté par Docker, mais Kubernetes ne pourra pas vérifier `runAsNonRoot` à l'Atelier 03 : exiger l'UID) ; `COPY` placé après `USER` (fonctionne aussi, l'ordre du squelette est le plus lisible).
+
+Les solutions ci-dessous sont celles de la branche `main` de Padel365.
+
+**`api/.dockerignore`**
+
+```text
+target/
+.git
+.idea
+*.iml
+.vscode
+.env
+Dockerfile*
+```
+
+**`api/Dockerfile`** (la ligne `RUN apk upgrade --no-cache` de `main` n'est pas demandée : elle sert à l'Atelier 07)
+
+```dockerfile
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY pom.xml .
+RUN mvn -B -q dependency:go-offline
+COPY src ./src
+RUN mvn -B -q package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+RUN addgroup -S -g 10001 app && adduser -S -u 10001 -G app app
+COPY --from=build /src/target/padel365-api.jar app.jar
+USER 10001
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=3s   CMD wget -qO- http://127.0.0.1:8080/actuator/health || exit 1
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+```
+
+**Services `api` et `web` de `compose.yaml`** (les variables `PADEL365_DEMO_*` de `main` servent à l'Atelier 08, non demandées ici)
+
+```yaml
+  api:
+    build: ./api
+    image: padel365/api:dev
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/padel365
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      GIT_COMMIT: ${GIT_COMMIT:-local}
+    ports:
+      - "8081:8080"
+
+  web:
+    build: ./web
+    image: padel365/web:dev
+    depends_on: [api]
+    environment:
+      API_URL: http://api:8080
+    ports:
+      - "8080:8080"
+```
+
+**Commandes à retrouver**
+
+| Étape | Commande attendue |
+| :--- | :--- |
+| Ex. 1, étape 3 : construire | `docker build -t padel365/api:dev api` |
+| Ex. 1, étape 3 : utilisateur de `dev` | `docker run --rm --entrypoint id padel365/api:dev` |
+| Ex. 1, étape 3 : couches | `docker history padel365/api:dev` (ou `docker image history`) |
+| Ex. 2, étape 1 : cache | `docker build --progress=plain -t padel365/api:dev api 2>&1 \| grep -E "CACHED\|\[build"` |
+| Ex. 2, étape 2 : API seule | `docker run --rm --name api-seule padel365/api:dev 2>&1 \| grep -E "Connection refused\|run failed"` |
+| Ex. 3, étape 3 : sans volume | `docker compose down -v`, `docker compose up -d`, `sleep 20; curl -s localhost:8080/api/matchs \| jq length` |
+| Étape 4 : nettoyer | `docker compose down -v` |
+
+**Erreurs fréquentes à anticiper** : `COPY src .` au lieu de `COPY src ./src` (le build Maven ne trouve pas les sources) ; `ENTRYPOINT java -jar …` au format shell (accepté, mais le format exec est demandé) ; `depends_on: [db]` sans `condition` (l'API démarre avant la base et redémarre en boucle) ; mauvaise indentation des services sous `services:` (`docker compose config` la signale).
+
+## Préparation (avant la session)
+
+Le dépôt Padel365 est un dépôt séparé (copie de travail du formateur : `c:\Traning\ib-cegos\padel365`), publié sur le GitLab de l'usine sous `padel365/padel365`.
+
+### Contenu de `pratique-3.1-depart`
+
+Les deux branches de départ prévues à l'origine (`pratique-3.1-depart` pour le Dockerfile, `pratique-3.2-depart` pour Compose) sont **fusionnées** en une seule branche, `pratique-3.1-depart`, pour tenir en 45 min. Créée à partir de `main` :
+
+1. supprimer `api/Dockerfile` et `api/.dockerignore` ;
+2. dans `compose.yaml`, supprimer les services `api` et `web` (ne garder que `db` et la clé `volumes:`).
+
+`api/Dockerfile.simple`, `web/Dockerfile`, `web/.dockerignore` et `.env.example` restent en place.
+
+```bash
+git switch -c pratique-3.1-depart main
+git rm -q api/Dockerfile api/.dockerignore
+# éditer compose.yaml : ne garder que le service db et volumes:
+git commit -am "chore: préparer la pratique 3.1"
+git push -u origin pratique-3.1-depart
+```
+
+## Fichiers attendus en fin d'atelier
+
+`api/.dockerignore`, `api/Dockerfile` et `compose.yaml` identiques à ceux de `main` (le Dockerfile complet figure dans l'indice replié de l'énoncé).
+
+## Réponses attendues
+
+**Exercice 1, étape 4** (mesuré sur `bootstrap` le 4 décembre 2026 : `simple` 1,13 Go, `dev` 417 Mo)
+1. Rapport de 2,7. Le JDK, Maven, les bibliothèques téléchargées (`.m2`), les sources et `target/` : tout ce qui sert à construire reste dans l'étape `build`, qui n'est pas livrée.
+2. `simple` : root (`uid=0`) ; `dev` : `uid=10001(app)`. Si l'application est compromise, l'attaquant hérite des droits du processus : root dans le conteneur facilite l'évasion vers l'hôte et la modification de l'image en cours d'exécution. Kubernetes peut en outre refuser un conteneur root (`runAsNonRoot`, Atelier 03).
+3. Moins de stockage dans le registre, moins de transfert réseau à chaque déploiement (×10 serveurs, ×chaque version), démarrage plus rapide des nouveaux nœuds, moins de transfert facturé ; et moins de logiciels donc moins de vulnérabilités à corriger (Atelier 07, Trivy).
+4. `target/` : le JAR est fabriqué dans Docker ; un `target/` local, inutile et volumineux (peut-être périmé), rendrait les constructions non reproductibles. `.env` : secrets, qui finiraient dans le contexte et potentiellement dans l'image.
+
+**Exercice 2, étape 1**
+1. `WORKDIR /src`, `COPY pom.xml .`, `RUN mvn … dependency:go-offline` (et côté exécution `WORKDIR /app`, `RUN addgroup…`) sont `CACHED` (vérifié). `COPY src ./src` est rejouée parce que le contenu de `src` a changé : le cache est invalidé à partir de la première couche dont l'entrée change, et toutes les suivantes sont rejouées.
+2. La couche `COPY . .` changerait à chaque modification du code : toutes les couches suivantes, dont le téléchargement des bibliothèques, seraient rejouées à chaque construction.
+3. Une modification du `pom.xml` (ou un `--no-cache`, ou un changement de l'image de base).
+
+**Exercice 3, étape 2**
+1. Compose crée un réseau dédié au projet ; son DNS interne résout le **nom du service** (`db`) en adresse du conteneur.
+2. Le Nginx du conteneur `web` : `location /api/` relaie vers `${API_URL}` = `http://api:8080` (fichier `web/nginx/default.conf.template`).
+3. Oui : `GIT_COMMIT=$(git rev-parse --short HEAD)` est transmis à l'API, qui l'expose. Sur le cluster, il permettra de vérifier quelle version a réellement été déployée (Ateliers 04 et 06).
+
+**Exercice 3, étape 3**
+1. PostgreSQL écrit dans `/var/lib/postgresql/data`, monté sur le volume nommé `pgdata` : le volume vit indépendamment des conteneurs, `down` ne le supprime pas.
+2. `-v` supprime les volumes nommés du projet. Utile pour repartir de zéro en développement ou en test ; jamais sur un environnement dont les données comptent.
+3. Elles seraient perdues : la couche d'écriture est supprimée avec le conteneur, et une mise à jour d'image impose de recréer le conteneur.
+
+## Points de vigilance
+
+* **Le `wait` de l'étape 4 de l'exercice 1** n'attend que les tâches lancées dans **le même** terminal. Si le stagiaire a rouvert `ssh bootstrap` entre-temps, `wait` rend la main tout de suite : `tail -n 2 /tmp/simple.log` montre si la construction est finie (`naming to docker.io/padel365/api:simple`), sinon attendre et relancer `docker images`.
+* **Deux constructions Maven en parallèle** sur `t3.large` : c'est voulu (gain de temps), elles se partagent les 2 vCPU.
+* **Erreur `DB_PASSWORD` non défini** au `docker compose up` : `.env` n'a pas été créé (`cp .env.example .env`).
+* **L'API reste `health: starting`** pendant 20 à 40 s (démarrage Spring + Flyway) : relancer `docker compose ps`.
+* **Port 8080 déjà pris** sur `bootstrap` (tunnel de l'Atelier 00, autre application) : `docker compose ps` montre le service `web` en erreur ; libérer le port ou changer la publication en `"8088:8080"`.
+* **Comptage des matchs** : `jq length` compte les éléments du tableau JSON renvoyé par `/api/matchs`. Ne pas utiliser `grep -c '"id"'`, qui compterait aussi les identifiants des joueurs.
+* **`web` reste `unhealthy`** alors que l'application répond : image construite depuis une branche antérieure au 5 décembre 2026, dont le `HEALTHCHECK` interrogeait `localhost` (résolu en `::1`, où Nginx n'écoute pas). Corrigé dans Padel365 (`127.0.0.1`) : republier les branches (fiche de l'Atelier 00).
+* **`api` affiche `Up` sans `(healthy)`** : le stagiaire a oublié la spécification 10 (`HEALTHCHECK`).

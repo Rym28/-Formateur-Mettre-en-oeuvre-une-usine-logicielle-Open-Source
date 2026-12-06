@@ -1,0 +1,13 @@
+configuration-as-code
+workflow-aggregator
+git
+credentials-binding
+plain-credentials
+junit
+sonar
+gitlab-plugin
+timestamper
+ws-cleanup
+matrix-auth
+multibranch-scan-webhook-trigger
+job-dsl

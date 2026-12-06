@@ -1,0 +1,44 @@
+#!/bin/bash
+# Premier démarrage de usine-supervision (journal : /var/log/usine.log)
+exec > >(tee -a /var/log/usine.log) 2>&1
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+# L'Elastic IP est associée pendant le démarrage : on attend une connexion stable
+sleep 30
+for i in $(seq 1 30); do apt-get update -q && break; sleep 10; done
+apt-get install -y -q docker.io docker-compose-v2
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+mkdir -p /opt/usine/k8s && cd /opt/usine
+echo '${compose_b64}'    | base64 -d > compose.yaml
+echo '${prometheus_b64}' | base64 -d > prometheus.yml
+echo '${datasource_b64}' | base64 -d > datasource.yaml
+echo '${provider_b64}'   | base64 -d > provider.yaml
+echo '${dashboard_b64}'  | base64 -d | gunzip > usine.json
+echo '${campus_b64}'     | base64 -d | gunzip > campus.json
+
+cat > .env <<'EOF'
+GRAFANA_HOST=${grafana_host}
+GRAFANA_PASSWORD=${grafana_password}
+EOF
+chmod 600 .env
+
+# Prometheus n'a pas de connexion : Caddy demande un mot de passe
+HASH=$(docker run --rm caddy:2.11.9-alpine caddy hash-password --plaintext '${prometheus_password}')
+cat > Caddyfile <<EOF
+${grafana_host} {
+	reverse_proxy grafana:3000
+}
+
+${prometheus_host} {
+	basic_auth {
+		admin $HASH
+	}
+	reverse_proxy prometheus:9090
+}
+EOF
+
+docker compose up -d
+echo "==> usine-supervision lancée : https://${grafana_host}"

@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: padel365-api
+  labels:
+    app: padel365-api
+    {{- include "padel365.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector:
+    matchLabels: { app: padel365-api }
+  template:
+    metadata:
+      labels:
+        app: padel365-api
+        {{- include "padel365.labels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      {{- if .Values.api.otel.enabled }}
+      initContainers:
+        # copie l'agent Java OpenTelemetry dans un volume partagé
+        - name: otel-agent
+          image: {{ .Values.api.otel.agentImage }}
+          command: ["cp", "/javaagent.jar", "/otel/opentelemetry-javaagent.jar"]
+          volumeMounts:
+            - { name: otel, mountPath: /otel }
+      {{- end }}
+      containers:
+        - name: api
+          image: {{ include "padel365.image" .Values.api }}
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: {{ include "padel365.jdbcUrl" . | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              value: {{ .Values.db.user | quote }}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ include "padel365.dbSecret" . }}, key: password }
+            - name: GIT_COMMIT
+              value: {{ .Values.api.image.tag | quote }}
+            - name: PADEL365_DEMO_LATENCECLASSEMENTMS
+              value: {{ .Values.api.demo.latenceClassementMs | quote }}
+            - name: PADEL365_DEMO_TAUXERREURS
+              value: {{ .Values.api.demo.tauxErreurs | quote }}
+            {{- if .Values.api.otel.enabled }}
+            - name: JAVA_TOOL_OPTIONS
+              value: "-javaagent:/otel/opentelemetry-javaagent.jar"
+            - name: OTEL_SERVICE_NAME
+              value: {{ .Values.api.otel.serviceName | quote }}
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.api.otel.endpoint | quote }}
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: http/protobuf
+            {{- end }}
+          # Démarrage de Spring Boot : jusqu'à 3 min (36 × 5 s) avant que la liveness ne prenne le relais
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: http }
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            {{- toYaml .Values.api.resources | nindent 12 }}
+          {{- if .Values.api.otel.enabled }}
+          volumeMounts:
+            - { name: otel, mountPath: /otel }
+          {{- end }}
+      {{- if .Values.api.otel.enabled }}
+      volumes:
+        - { name: otel, emptyDir: {} }
+      {{- end }}

@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: padel365-lea
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://gitlab.local/padel365/gitops.git
+    targetRevision: main
+    path: charts/padel365
+    helm:
+      valueFiles:
+        - ../../envs/lea/values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: padel365-dev

@@ -1,0 +1,300 @@
+# Atelier 00 : Préparer l'environnement — `bootstrap`, cluster et usine logicielle
+
+### Objectifs Pédagogiques :
+* **Lancer** en une commande, depuis **AWS CloudShell**, le poste de travail **`bootstrap`**, un cluster **Kubeadm** de 3 nœuds et tous les outils de la formation.
+* **Se connecter** à l'usine logicielle partagée du formateur : GitLab, Jenkins, SonarQube.
+* **Maîtriser** le coût de l'environnement : arrêt le soir, reprise le matin, suppression en fin de formation.
+
+> Programme MG7080 : préparation de l'environnement des ateliers 01 à 08
+
+<div class="admonition note" markdown>
+<p class="admonition-title"><strong>Prérequis et modalités</strong></p>
+
+* **Outils :** un navigateur. Rien ne s'installe sur votre poste.
+* **Fournis par le formateur :** votre accès **AWS Academy Learner Lab**, puis les accès à l'**usine logicielle** qu'il a préparée pour toute la session : l'adresse de GitLab, Jenkins et SonarQube, votre identifiant et un mot de passe **par service**. Vous ne créez pas l'usine : vous n'avez à vous que `bootstrap` et votre cluster Kubernetes.
+* Le libellé en gras au-dessus de chaque bloc indique le terminal : **AWS CloudShell** (le terminal de la console AWS) ou **Terminal `bootstrap`** (ouvert depuis CloudShell avec `ssh bootstrap`).
+
+</div>
+
+---
+
+## Contexte Métier
+
+L'équipe Padel365 (une API Spring Boot, un frontend React, une base PostgreSQL) veut industrialiser sa façon de livrer. Il lui faut d'abord un environnement identique pour tous, quel que soit le poste : même un PC d'entreprise verrouillé n'a besoin que d'un navigateur.
+
+```text
+Votre navigateur -> AWS CloudShell -> ssh bootstrap -> cluster kubeadm (k8s-control, k8s-worker-1, k8s-worker-2)
+                                           |
+                                           +--> usine partagée du formateur (HTTPS) : GitLab + registre · Jenkins · SonarQube
+```
+
+<div class="admonition warning" markdown>
+<p class="admonition-title"><strong>Budget AWS Academy : 50 $ pour toute la formation</strong></p>
+
+`bootstrap` et les 3 nœuds du cluster sont facturés tant qu'ils tournent : arrêtez-les chaque soir (section « Le soir, le matin, la fin »). CloudShell est gratuit.
+
+</div>
+
+<div class="admonition tip" markdown>
+<p class="admonition-title"><strong>Mode d'emploi</strong></p>
+
+* Les encadrés **« Indice »** sont repliés : ouvrez-les seulement si vous bloquez.
+* Dans CloudShell, collez avec `Ctrl+Maj+V` (ou clic droit → **Coller**).
+
+</div>
+
+---
+
+## Exercice 1 : Préparer votre environnement
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Une seule commande, lancée dans CloudShell, crée tout votre environnement et sert aussi chaque matin.
+* Vous travaillez sur `bootstrap`, une machine dans le cloud, et non sur votre poste.
+
+</div>
+
+### Étape 1 : Ouvrir CloudShell
+
+1. Sur **AWS Academy**, ouvrez le cours **AWS Academy Learner Lab** → **Modules** → **Launch AWS Academy Learner Lab**.
+2. Cliquez sur **Start Lab** et attendez que le voyant passe au **vert**.
+3. Cliquez sur **AWS**, le lien à gauche du voyant : la **console AWS** s'ouvre dans un nouvel onglet.
+4. En haut à droite de la console, vérifiez la région : **N. Virginia** (`us-east-1`).
+5. Cliquez sur l'icône **CloudShell** (`>_`) de la barre du haut. Un terminal s'ouvre en bas de la page.
+
+### Étape 2 : Lancer l'environnement
+
+**À faire :** lancez la création de votre environnement.
+
+**AWS CloudShell**
+
+```bash
+# Crée bootstrap, le cluster et installe tous les outils de la formation
+curl -fsSL https://raw.githubusercontent.com/Rym28/devops-mettre-en-oeuvre-une-usine-logicielle-open-source/main/labs/00-Installation-Cluster-CloudShell/scripts/launch-bootstrap.sh | bash
+```
+
+L'installation prend environ 15 minutes : le formateur commence le cours pendant ce temps. Elle est finie à la ligne :
+
+```text
+==> Environnement prêt. Journal complet : /var/log/bootstrap-ec2.log
+```
+
+<details class="tip" markdown>
+<summary><strong>Indice : la commande échoue ou CloudShell s'est fermé</strong></summary>
+
+* **« AWS refuse les identifiants »** : la session du Learner Lab est arrêtée. **Start Lab**, rouvrez la console et CloudShell, puis relancez la commande.
+* **« Vous êtes sur bootstrap »** : tapez `exit` pour revenir dans CloudShell, puis relancez la commande.
+* **CloudShell s'est fermé** (inactivité) : l'installation continue sur `bootstrap`. Rouvrez CloudShell et suivez-la avec `ssh bootstrap sudo tail -f /var/log/bootstrap-ec2.log` (`Ctrl+C` pour sortir).
+* **Type d'instance refusé** : ajoutez `-s -- --type t3.medium` après `bash`.
+
+</details>
+
+### Étape 3 : Vérifier votre environnement
+
+**À faire :** ouvrez un terminal sur `bootstrap`.
+
+**AWS CloudShell**
+
+```bash
+# Ouvre une session sur bootstrap (pour revenir dans CloudShell : exit)
+ssh bootstrap
+```
+
+**À faire :** vérifiez le cluster et affichez les adresses de l'usine.
+
+**Terminal `bootstrap`**
+
+```bash
+# Liste les 3 nœuds du cluster
+kubectl get nodes
+# Affiche les adresses des trois services de l'usine
+echo "GitLab    : $GITLAB_URL"
+echo "Jenkins   : $JENKINS_URL"
+echo "SonarQube : $SONAR_URL"
+```
+
+Résultat attendu : `k8s-control`, `k8s-worker-1` et `k8s-worker-2` à l'état `Ready`, puis trois adresses en `sslip.io`. Gardez-les : vous les ouvrez à l'étape 4.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+L'invite `ubuntu@bootstrap:~$` confirme que vous êtes sur `bootstrap`. Les trois nœuds sont `Ready`. Vos adresses sont différentes : elles contiennent les adresses IP de l'usine de votre session.
+
+![Terminal bootstrap : les trois nœuds Ready, puis les adresses GitLab, Jenkins et SonarQube en sslip.io](img/atelier00-verification-bootstrap.png)
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : un nœud n'est pas <code>Ready</code> ou les adresses sont vides</strong></summary>
+
+* **Nœud `NotReady`** : attendez une minute et relancez `kubectl get nodes`. Si cela dure : `cluster-create` (il reprend là où il s'est arrêté).
+* **`echo` n'affiche rien** : fermez le terminal (`exit`), puis rouvrez-le avec `ssh bootstrap`.
+
+</details>
+
+### Étape 4 : Se connecter à l'usine
+
+L'usine (GitLab, Jenkins, SonarQube) est créée par le formateur et partagée par toute la session. Il vous remet, **en privé**, votre identifiant (le même partout) et un mot de passe **par service**. Les adresses sont celles affichées à l'étape 3.
+
+**À faire :** dans le navigateur de **votre poste**, ouvrez un onglet par service et connectez-vous avec votre identifiant et le mot de passe de ce service.
+
+Vous êtes connecté quand votre avatar s'affiche dans GitLab et que le projet `padel365/padel365` s'ouvre.
+
+![GitLab connecté : l'avatar en haut à droite et le projet padel365/padel365 ouvert, encadrés](img/atelier00-gitlab-connecte.png)
+
+**À faire :** créez votre jeton d'accès GitLab. Git, sur `bootstrap`, l'utilise à la place de votre mot de passe.
+
+1. GitLab → votre avatar → *Edit profile* → *Access* → *Personal access tokens* → *Generate token* → *Legacy token* ;
+2. nom `formation`, portées `read_repository`, `write_repository`, `read_registry` et `write_registry`, puis *Generate token* ;
+3. copiez le jeton tout de suite : GitLab ne l'affichera plus. Gardez-le pour toute la formation, sans jamais l'écrire dans un fichier du dépôt.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+**Point 1 :** sur la page *Personal access tokens*, le bouton *Generate token* ouvre un menu ; choisissez *Legacy token*.
+
+![Page Personal access tokens : le bouton Generate token et l'entrée Legacy token du menu, encadrés](img/atelier00-gitlab-jeton-menu.png)
+
+**Point 2 :** le nom du jeton. La date d'expiration proposée par défaut convient.
+
+![Formulaire Generate legacy token : le champ Token name rempli avec formation, encadré](img/atelier00-gitlab-jeton-nom.png)
+
+Plus bas, les quatre portées cochées, puis le bouton *Generate token*.
+
+![Les portées read_repository, read_registry, write_repository et write_registry cochées, et le bouton Generate token, encadrés](img/atelier00-gitlab-jeton-portees.png)
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : vous ne parvenez pas à vous connecter</strong></summary>
+
+* **Page introuvable ou délai dépassé :** l'usine est arrêtée ; prévenez le formateur.
+* **Mot de passe refusé :** vous utilisez peut-être celui d'un autre service.
+* **Projet Padel365 absent (erreur 404) :** votre compte n'a pas été ajouté au projet ; prévenez le formateur.
+
+</details>
+
+---
+
+## Le soir, le matin, la fin
+
+Ces commandes se lancent dans **AWS CloudShell** (invite `~ $`), jamais dans le terminal `bootstrap`.
+
+### Le soir : tout arrêter
+
+**À faire :** arrêtez le cluster et `bootstrap` pour ne pas consommer de crédits la nuit.
+
+**AWS CloudShell**
+
+```bash
+# Arrête les 3 nœuds du cluster, puis bootstrap une minute plus tard
+ssh bootstrap cluster-stop --all
+```
+
+Rien n'est supprimé : disques, cluster et dépôt sont conservés.
+
+### Le matin : tout redémarrer
+
+Le matin, ou quand la session du Learner Lab a expiré : **Start Lab** (voyant vert), lien **AWS**, puis CloudShell en `us-east-1`.
+
+**À faire :** redémarrez `bootstrap` et le cluster.
+
+**AWS CloudShell**
+
+```bash
+# Redémarre bootstrap et le cluster, met à jour le dépôt de la formation
+curl -fsSL https://raw.githubusercontent.com/Rym28/devops-mettre-en-oeuvre-une-usine-logicielle-open-source/main/labs/00-Installation-Cluster-CloudShell/scripts/launch-bootstrap.sh | bash
+```
+
+C'est la commande de l'étape 2, sans rien changer. Résultat attendu : `==> Environnement prêt.` Vos objets des ateliers précédents sont toujours en place.
+
+### Fin de formation : tout supprimer
+
+**À faire :** supprimez tout votre environnement.
+
+**AWS CloudShell**
+
+```bash
+# Supprime le cluster, puis bootstrap, son adresse IP fixe et son groupe de sécurité
+curl -fsSL https://raw.githubusercontent.com/Rym28/devops-mettre-en-oeuvre-une-usine-logicielle-open-source/main/labs/00-Installation-Cluster-CloudShell/scripts/launch-bootstrap.sh | bash -s -- --destroy
+```
+
+Résultat attendu : `Destroy complete!` (le cluster), puis `bootstrap supprimée.` Si la commande échoue, relancez-la : elle reprend là où elle s'est arrêtée.
+
+---
+
+## Annexe : ouvrir une application du cluster dans votre navigateur
+
+Les ateliers 03, 06 et 08 vous y renvoient. Les NodePorts du cluster (`30000-32767`) sont ouverts sur Internet. Affichez les IP publiques des nœuds :
+
+**À faire :** relevez les adresses publiques des nœuds.
+
+**AWS CloudShell**
+
+```bash
+# Nom et IP publique de chaque nœud en marche, en tableau
+aws ec2 describe-instances --filters Name=tag:Name,Values=k8s-control,k8s-worker-1,k8s-worker-2 Name=instance-state-name,Values=running --query "Reservations[].Instances[].[Tags[?Key=='Name']|[0].Value,PublicIpAddress]" --output table
+```
+
+Une application exposée par un NodePort s'ouvre ensuite à l'adresse `http://<IP publique d'un nœud>:<NodePort>`. Les ateliers indiquent le NodePort à utiliser.
+
+<details class="tip" markdown>
+<summary><strong>Secours : le réseau de l'entreprise bloque les NodePorts</strong></summary>
+
+Vérifiez d'abord, depuis CloudShell, que l'application répond : `curl -s -o /dev/null -w "%{http_code}\n" http://<IP publique d'un nœud>:<NodePort>` doit afficher `200`. Si c'est le cas, c'est votre réseau qui bloque les ports `30000-32767` : faites passer l'application par le port **80** de `bootstrap`.
+
+1. Ouvrez le port 80 de `bootstrap` (une seule fois) et affichez son adresse :
+
+    **À faire :** ouvrez le port et relevez l'adresse.
+
+    **AWS CloudShell**
+
+    ```bash
+    # Ouvre le port 80 de bootstrap
+    aws ec2 authorize-security-group-ingress --group-name bootstrap-sg --protocol tcp --port 80 --cidr 0.0.0.0/0
+    # Adresse publique de bootstrap
+    aws ec2 describe-instances --filters Name=tag:Name,Values=bootstrap Name=instance-state-name,Values=running --query "Reservations[0].Instances[0].PublicIpAddress" --output text
+    ```
+
+    Si la première commande répond `InvalidPermission.Duplicate`, le port est déjà ouvert : continuez.
+
+2. Dans le **Terminal `bootstrap`**, ouvrez un tunnel vers le Service, et laissez le terminal ouvert. Pour le frontend Padel365 :
+
+    **À faire :** ouvrez le tunnel.
+
+    ```bash
+    # Relie le port 80 de bootstrap au frontend Padel365
+    sudo kubectl --kubeconfig /home/ubuntu/.kube/config port-forward --address 0.0.0.0 -n padel365-dev svc/padel365-web 80:80
+    ```
+
+    `sudo` permet d'écouter sur le port 80 ; `--kubeconfig` redonne à `kubectl`, lancé en root, votre configuration ; `--address 0.0.0.0` accepte les connexions venues d'Internet. Pour un autre service, remplacez la fin (`-n <namespace> svc/<service> 80:<port du service>`).
+
+3. Ouvrez `http://<IP de bootstrap>` (sans numéro de port). `Ctrl+C` ferme le tunnel ; un seul tunnel à la fois sur le port 80. En fin de formation, refermez le port : `aws ec2 revoke-security-group-ingress --group-name bootstrap-sg --protocol tcp --port 80 --cidr 0.0.0.0/0`.
+
+</details>
+
+---
+
+## À retenir
+
+* Tout se passe dans le navigateur : **CloudShell** → `ssh bootstrap` → le cluster. Votre poste n'a besoin de rien.
+* **Une seule commande** crée l'environnement, le redémarre chaque matin et, avec `--destroy`, le supprime.
+* `bootstrap` porte **tous les outils** de la formation et le dépôt dans `~/formation` (raccourci `~/labs/`).
+* L'**usine partagée** du formateur (GitLab, Jenkins, SonarQube) sert à toute la session ; Git s'authentifie auprès de GitLab par **jeton d'accès**, jamais par mot de passe dans un fichier.
+* Les ressources AWS coûtent tant qu'elles tournent : **`cluster-stop --all`** chaque soir.
+
+L'environnement est prêt, mais l'équipe Padel365 travaille encore à l'ancienne : chacun pousse directement sur la branche principale, sans relecture, et personne ne sait quelle version tourne. L'Atelier 01 met en place un **workflow Git collaboratif**.
+
+---
+
+## Critères de Validation (Checklist)
+
+- [ ] Dans CloudShell, la commande de l'étape 2 s'est terminée par `==> Environnement prêt.`
+- [ ] Dans le terminal `bootstrap`, `kubectl get nodes` affiche `k8s-control`, `k8s-worker-1` et `k8s-worker-2` à l'état `Ready`.
+- [ ] Dans le terminal `bootstrap`, `echo $GITLAB_URL` affiche l'adresse de GitLab.
+- [ ] Vous vous connectez à GitLab, Jenkins et SonarQube, et votre jeton GitLab est créé et noté.
+
+---
+
+👉 Rendez-vous à l'[Atelier 01 : Workflow collaboratif avec Git](../01-Git-Workflow-Collaboratif/README.md).

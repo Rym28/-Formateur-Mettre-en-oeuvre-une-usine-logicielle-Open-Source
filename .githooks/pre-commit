@@ -1,0 +1,17 @@
+#!/bin/sh
+# Régénère les PDF des ateliers modifiés (labs/NN-*/README.md ou images) et les ajoute au commit.
+# Activation (une fois par clone) :  git config core.hooksPath .githooks
+
+if ! git diff --cached --name-only | grep -qE '^(labs/[0-9]{2}[^/]*/|scripts/build_lab_pdfs\.py)'; then
+  exit 0
+fi
+
+PY=python
+command -v "$PY" >/dev/null 2>&1 || PY=python3
+
+echo "[pre-commit] Régénération des PDF des ateliers…"
+"$PY" scripts/build_lab_pdfs.py || {
+  echo "[pre-commit] Échec de la génération des PDF (commit annulé). Contourner : git commit --no-verify" >&2
+  exit 1
+}
+git add pdf/ateliers

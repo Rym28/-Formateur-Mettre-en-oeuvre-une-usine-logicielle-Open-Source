@@ -1,0 +1,107 @@
+site_name: "DevOps - Mettre en oeuvre une usine logicielle Open Source (MG7080)"
+site_description: "Ateliers pratiques de la formation ib Cegos MG7080 : DevOps - Mettre en oeuvre une usine logicielle Open Source."
+site_author: "Rym Regaieg"
+copyright: "Copyright &copy; 2026 Rym Regaieg"
+site_url: "https://rym28.github.io/devops-mettre-en-oeuvre-une-usine-logicielle-open-source/"
+repo_url: "https://github.com/Rym28/devops-mettre-en-oeuvre-une-usine-logicielle-open-source"
+repo_name: "Rym28/devops-mettre-en-oeuvre-une-usine-logicielle-open-source"
+
+theme:
+  name: material
+  language: fr
+  palette:
+    # Mode Clair
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: deep purple
+      toggle:
+        icon: material/weather-night
+        name: "Passer au mode sombre"
+    # Mode Sombre
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: cyan
+      toggle:
+        icon: material/weather-sunny
+        name: "Passer au mode clair"
+  font:
+    text: Inter
+    code: JetBrains Mono
+  features:
+    - navigation.tabs
+    - navigation.tabs.sticky
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+
+extra_javascript:
+  - javascripts/slides.js
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
+  - md_in_html
+  - attr_list
+  - def_list
+  - tables
+  - toc:
+      permalink: true
+
+# Pages de l'ancienne formation Kubernetes (XW335, Campus Summer Portal) : conservées, non publiées
+exclude_docs: |
+  application.md
+  setup-environnement.md
+  cluster-aws-express.md
+  corrections/
+  labs/01-provisionnement-cluster.md
+  labs/02-pods-trois-briques.md
+  labs/03-deploiements-resilience-rollback.md
+  labs/04-reseau-services-dns.md
+  labs/05-configuration-stockage-persistant.md
+  labs/06-exploitation-observabilite-debugging.md
+  labs/07-securite-quotas-isolement-reseau.md
+
+nav:
+  - Accueil: index.md
+  - Ateliers Pratiques:
+      - Vue d'Ensemble: labs/index.md
+      - "Jour 1":
+          - "Atelier 00 : Préparer l'environnement": labs/00-installation-cluster-cloudshell.md
+          - "Atelier 01 : Workflow collaboratif avec Git": labs/01-git-workflow-collaboratif.md
+          - "Atelier 02 : Conteneuriser Padel365 avec Docker": labs/02-conteneurisation-docker.md
+          - "Atelier 03 : Kubernetes et Helm": labs/03-kubernetes-helm.md
+          - "Atelier 04 : Intégration continue avec Jenkins": labs/04-integration-continue-jenkins.md
+      - "Jour 2":
+          - "Atelier 05 : Infrastructure as Code avec OpenTofu et Ansible": labs/05-iac-opentofu-ansible.md
+          - "Atelier 06 : Déploiement continu GitOps avec Argo CD": labs/06-gitops-argocd.md
+          - "Atelier 07 : DevSecOps, qualité et sécurité": labs/07-devsecops-sonarqube-trivy.md
+          - "Atelier 08 : Observabilité avec Prometheus et Grafana": labs/08-observabilite-prometheus-grafana.md
+  - Support de Cours: support-cours.md
+  - Évaluation des Acquis: evaluation.md

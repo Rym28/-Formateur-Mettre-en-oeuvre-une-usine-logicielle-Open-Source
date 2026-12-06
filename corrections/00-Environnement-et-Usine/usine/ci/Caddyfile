@@ -1,0 +1,8 @@
+# Caddy obtient et renouvelle seul les certificats Let's Encrypt des deux noms sslip.io
+{$JENKINS_HOST} {
+	reverse_proxy jenkins:8080
+}
+
+{$SONAR_HOST} {
+	reverse_proxy sonarqube:9000
+}

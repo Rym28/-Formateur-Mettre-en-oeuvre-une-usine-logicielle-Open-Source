@@ -1,0 +1,95 @@
+# Configuration de Jenkins par le code (JCasC), rendue par OpenTofu (boucle sur les stagiaires).
+# Les $${VAR} sont lues par Jenkins dans son environnement (compose.yaml, stagiaires.env).
+jenkins:
+  systemMessage: "Usine MG7080 : Padel365"
+  numExecutors: 4
+  labelString: "docker"
+  mode: NORMAL
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "$${JENKINS_ADMIN_PASSWORD}"
+%{ for s in stagiaires ~}
+        - id: "${s}"
+          password: "$${JENKINS_PWD_${upper(s)}}"
+%{ endfor ~}
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: "PADEL365_GITLAB_HOST"
+            value: "$${PADEL365_GITLAB_HOST}"
+          - key: "PADEL365_REGISTRY_HOST"
+            value: "$${PADEL365_REGISTRY_HOST}"
+
+unclassified:
+  location:
+    url: "$${JENKINS_URL}"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: true
+    installations:
+      - name: "sonar"
+        serverUrl: "$${SONAR_URL}"
+        credentialsId: "sonar-token"
+
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          - string:
+              scope: GLOBAL
+              id: "sonar-token"
+              secret: "$${SONAR_TOKEN}"
+              description: "Jeton d'analyse SonarQube (à renseigner après le premier démarrage)"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "registry"
+              username: "$${REGISTRY_USER:-a-renseigner}"
+              password: "$${REGISTRY_PASSWORD:-a-renseigner}"
+              description: "Dépôt padel365 (lecture) et registre d'images (lecture, écriture)"
+          - usernamePassword:
+              scope: GLOBAL
+              id: "gitops"
+              username: "$${GITOPS_USER:-a-renseigner}"
+              password: "$${GITOPS_TOKEN:-a-renseigner}"
+              description: "Écriture sur le dépôt padel365/gitops"
+          - file:
+              scope: GLOBAL
+              id: "cosign-key"
+              fileName: "cosign.key"
+              secretBytes: "$${COSIGN_KEY_B64:-YQ==}"
+              description: "Clé privée Cosign"
+          - string:
+              scope: GLOBAL
+              id: "cosign-pass"
+              secret: "$${COSIGN_PASSWORD:-a-renseigner}"
+              description: "Mot de passe de la clé Cosign"
+
+# Job des Ateliers 04 et 07 : seules les branches feature/ci-* des stagiaires sont construites
+jobs:
+  - script: |
+      multibranchPipelineJob('padel365') {
+        branchSources {
+          branchSource {
+            source {
+              git {
+                id('padel365')
+                remote('https://$${PADEL365_GITLAB_HOST}/padel365/padel365.git')
+                credentialsId('registry')
+                traits {
+                  gitBranchDiscovery()
+                  headWildcardFilter { includes('feature/ci-*'); excludes('') }
+                }
+              }
+            }
+          }
+        }
+        triggers {
+          computedFolderWebHookTrigger { token('padel365') }
+        }
+        orphanedItemStrategy { discardOldItems { numToKeep(5) } }
+      }

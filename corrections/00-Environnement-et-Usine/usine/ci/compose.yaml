@@ -1,0 +1,75 @@
+# ==============================================================================
+# usine-ci : Jenkins + SonarQube Community Build, derrière Caddy (HTTPS Let's Encrypt)
+# Les valeurs ${…} viennent du fichier .env écrit par user-data-ci.sh (jamais versionné).
+# Ateliers 04 et 07 : pipelines Jenkins (agent « docker »), serveur SonarQube « sonar ».
+# ==============================================================================
+services:
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      JENKINS_HOST: ${JENKINS_HOST}
+      SONAR_HOST: ${SONAR_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [jenkins, sonarqube]
+
+  jenkins:
+    build: ./jenkins
+    image: usine/jenkins:2.580.3-lts-jdk21
+    restart: always
+    # Les builds lancent « docker build/push » sur le Docker de la machine (socket monté)
+    group_add: ["${DOCKER_GID}"]
+    environment:
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Xmx1g"
+      CASC_JENKINS_CONFIG: /usr/share/jenkins/ref/casc.yaml
+      JENKINS_URL: https://${JENKINS_HOST}/
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD}
+      PADEL365_GITLAB_HOST: ${GITLAB_HOST}
+      PADEL365_REGISTRY_HOST: ${REGISTRY_HOST}
+      SONAR_URL: http://sonarqube:9000
+      SONAR_TOKEN: ${SONAR_TOKEN:-a-renseigner}
+    env_file:
+      - stagiaires.env
+      - path: jenkins.env     # jetons écrits après l'installation de GitLab (fiche 00)
+        required: false
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  sonarqube:
+    image: sonarqube:26.10.0.133078-community
+    restart: always
+    depends_on: [sonar-db]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+      SONAR_WEB_JAVAADDITIONALOPTS: "-Xmx512m"
+      SONAR_CE_JAVAADDITIONALOPTS: "-Xmx1g"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+
+  sonar-db:
+    image: postgres:17-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar   # base interne au réseau Compose, jamais exposée
+    volumes:
+      - sonar_db:/var/lib/postgresql/data
+
+volumes:
+  caddy_data:
+  jenkins_home:
+  sonar_data:
+  sonar_extensions:
+  sonar_logs:
+  sonar_db:

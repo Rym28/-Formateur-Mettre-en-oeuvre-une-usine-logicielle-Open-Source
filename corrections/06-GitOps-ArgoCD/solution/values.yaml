@@ -1,0 +1,14 @@
+imagePullSecrets:
+  - name: gitlab-registry
+api:
+  replicas: 2
+  image:
+    repo: <registre>/padel365/padel365/api
+    tag: "1.4.0"
+web:
+  image:
+    repo: <registre>/padel365/padel365/web
+    tag: "1.4.0"
+  service:
+    type: NodePort
+    nodePort: 30365

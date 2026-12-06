@@ -1,0 +1,623 @@
+# Atelier 06 : Déploiement continu GitOps avec Argo CD
+
+### Objectifs Pédagogiques :
+* **Installer** Argo CD dans le cluster et **connecter** le dépôt GitOps de Padel365.
+* **Déclencher** une synchronisation et **lire** l'état d'une application (`Synced`, `OutOfSync`, `Healthy`).
+* **Observer** la réconciliation automatique après une modification manuelle du cluster.
+* **Déployer** une version, puis **revenir en arrière**, uniquement par des commits Git.
+
+> Programme MG7080 : chapitre 7 « Déploiement continu GitOps avec Argo CD » · Objectif 6
+
+<div class="admonition note" markdown>
+<p class="admonition-title"><strong>Prérequis et modalités</strong></p>
+
+* **Environnement :** celui de l'[Atelier 00](../00-Installation-Cluster-CloudShell/README.md) : `ssh bootstrap` fonctionne, le cluster répond, le CLI `argocd` est installé.
+* **Fournis par le formateur :** votre identifiant GitLab.
+* **Créé à l'Atelier 00 :** votre jeton d'accès GitLab (exercice 1, étape 4).
+* Les adresses de l'usine (`$GITLAB_URL`, `$REGISTRE`) ont été enregistrées à l'[Atelier 00](../00-Installation-Cluster-CloudShell/README.md) ; si `echo $GITLAB_URL` n'affiche rien, fermez puis rouvrez le terminal `bootstrap`.
+* **Dépôt de départ :** `gitops`, branche `main`. Il contient le chart (`charts/padel365`) et **un dossier par stagiaire** (`envs/<prenom>`) : vous ne modifiez que le vôtre.
+
+</div>
+
+---
+
+## Contexte Métier
+
+À l'Atelier 05, l'infrastructure est devenue du code. Mais le déploiement de l'application reste une commande tapée à la main (`helm upgrade`) : personne ne sait dire qui a déployé quoi, et un correctif appliqué en urgence avec `kubectl` la nuit dernière a disparu au déploiement suivant.
+
+L'équipe adopte **GitOps** : Git décrit l'état voulu, et un agent **dans le cluster**, Argo CD, y ramène la réalité en permanence.
+
+```text
+Vous -> git push -> dépôt gitops  <- Argo CD (dans le cluster) compare et applique -> padel365-dev
+```
+
+| Terme | Signification |
+| :--- | :--- |
+| **Application** | L'objet Argo CD qui relie un dossier Git à un namespace |
+| **Synced / OutOfSync** | Le cluster est conforme, ou non, à Git |
+| **Healthy** | Les objets déployés fonctionnent |
+| **Self-heal** | Argo CD annule seul une modification manuelle |
+
+<div class="admonition tip" markdown>
+<p class="admonition-title"><strong>Mode d'emploi</strong></p>
+
+* Remplacez `<prenom>` par votre prénom en minuscules, sans accent, et, **dans les fichiers YAML**, `<registre>` par l'adresse affichée par `echo $REGISTRE` et l'URL du dépôt par celle qu'affiche `echo $GITLAB_URL/padel365/gitops.git` (un fichier YAML ne remplace pas les variables).
+* **C'est vous qui écrivez.** Un tableau vous dit ce qu'il faut obtenir ; les encadrés **« Indice »** vous aident par paliers. Cherchez d'abord. Une commande déjà vue n'est plus donnée : retrouvez-la dans le cours ou avec `--help`.
+* Répondez aux encadrés rouges avant d'ouvrir les encadrés « Résultat attendu ».
+* Dans `nano` : `Ctrl+O` puis `Entrée` pour enregistrer, `Ctrl+X` pour quitter.
+
+</div>
+
+---
+
+## Étape 0 : Préparer l'environnement
+
+**À faire :** ouvrez un terminal sur `bootstrap` depuis CloudShell.
+
+**AWS CloudShell**
+
+```bash
+# Ouvre une session SSH sur bootstrap
+ssh bootstrap
+```
+
+**À faire :** repartez d'un namespace vide, pour qu'Argo CD soit seul à gérer l'application.
+
+**Terminal `bootstrap`**
+
+```bash
+# Supprime Padel365 s'il a été installé à la main (Atelier 03) ; sans effet sinon
+kubectl delete namespace padel365-dev --ignore-not-found
+# Recrée le namespace de l'application
+kubectl create namespace padel365-dev
+```
+
+**À faire :** donnez au cluster le droit de tirer les images du registre de l'usine.
+
+**Terminal `bootstrap`**
+
+```bash
+# Saisie masquée de votre jeton GitLab
+read -rsp "Jeton GitLab : " JETON; echo
+# Crée le secret d'accès au registre, utilisé par le chart (imagePullSecrets)
+kubectl create secret docker-registry gitlab-registry -n padel365-dev \
+  --docker-server=$REGISTRE --docker-username=<votre identifiant GitLab> --docker-password="$JETON"
+```
+
+---
+
+## Exercice 1 : Installer Argo CD
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Argo CD est une application Kubernetes comme une autre, installée dans son namespace `argocd`.
+* C'est lui qui **tire** les changements depuis Git : aucun outil extérieur n'a besoin d'un accès au cluster.
+
+</div>
+
+### Étape 1 : Installer
+
+**À faire :** installez Argo CD en version fixée, puis attendez qu'il soit prêt.
+
+**Terminal `bootstrap`**
+
+```bash
+# Crée le namespace d'Argo CD
+kubectl create namespace argocd
+# Installe Argo CD 3.6.1 (--server-side : certaines définitions sont trop grosses pour un apply classique)
+kubectl apply -n argocd --server-side -f https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.1/manifests/install.yaml
+# Attend que tous les Deployments soient disponibles
+kubectl wait deployment --all -n argocd --for=condition=Available --timeout=300s
+# Liste les composants
+kubectl get pods -n argocd
+```
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Tous les pods sont `Running`. Vos noms de pods et vos âges sont différents.
+
+![Terminal bootstrap : les six Deployments d'Argo CD disponibles, puis ses sept pods Running](img/atelier06-argocd-pods.png)
+
+</details>
+
+### Étape 2 : Ouvrir l'accès
+
+**À faire :** exposez le serveur Argo CD sur le port `30443` des nœuds.
+
+**Terminal `bootstrap`**
+
+```bash
+# Transforme le Service en NodePort, HTTPS sur 30443
+kubectl patch svc argocd-server -n argocd -p '{"spec":{"type":"NodePort","ports":[{"name":"https","port":443,"nodePort":30443}]}}'
+# Vérifie : la colonne PORT(S) contient 443:30443
+kubectl get svc argocd-server -n argocd
+```
+
+**À faire :** connectez le CLI `argocd` avec le compte `admin` créé à l'installation.
+
+**Terminal `bootstrap`**
+
+```bash
+# Adresse privée d'un nœud du cluster
+NOEUD=$(kubectl get nodes -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+# Mot de passe initial, généré par Argo CD et stocké dans un Secret
+MDP=$(kubectl get secret argocd-initial-admin-secret -n argocd -o jsonpath='{.data.password}' | base64 -d)
+# Connexion (--insecure : le certificat d'Argo CD est auto-signé)
+argocd login $NOEUD:30443 --username admin --password "$MDP" --insecure
+# Affiche le mot de passe, pour l'interface web
+echo "$MDP"
+```
+
+Résultat attendu : `'admin:login' logged in successfully`.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Terminal bootstrap : Service argocd-server en NodePort 443:30443, puis connexion du CLI réussie](img/atelier06-argocd-acces.png)
+
+</details>
+
+Ouvrez aussi l'interface dans votre navigateur : `https://<IP publique d'un nœud>:30443`, identifiant `admin` (acceptez l'avertissement de certificat). Les IP publiques s'affichent avec la commande de l'annexe « Ouvrir une application du cluster dans votre navigateur » de l'Atelier 00. Gardez la page ouverte.
+
+<details class="warning" markdown>
+<summary><strong>Nouveau terminal ?</strong></summary>
+
+Les variables `NOEUD` et `MDP` disparaissent avec le terminal : relancez le bloc ci-dessus.
+
+</details>
+
+---
+
+## Exercice 2 : Connecter le dépôt et synchroniser
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Une `Application` relie **une source** (dépôt, branche, dossier) à **une destination** (cluster, namespace).
+* Sans automatisation, Argo CD **constate** l'écart mais attend votre ordre pour le combler.
+
+</div>
+
+### Étape 1 : Décrire votre environnement
+
+**À faire :** clonez le dépôt GitOps et déclarez votre identité Git (inutile si elle l'est déjà).
+
+**Terminal `bootstrap`**
+
+```bash
+# Revient dans le dossier personnel
+cd ~
+# Clone le dépôt GitOps (identifiant et jeton GitLab)
+git clone "$GITLAB_URL/padel365/gitops.git"
+# Entre dans le dépôt
+cd gitops
+# Vérifie votre identité Git ; si rien ne s'affiche, reprenez l'étape 1 de l'Atelier 01
+git config user.name
+# Crée votre dossier
+mkdir -p envs/<prenom>
+# Ouvre votre fichier de valeurs
+nano envs/<prenom>/values.yaml
+```
+
+**À faire :** écrivez les valeurs de votre environnement :
+
+| Réglage | Valeur |
+| :--- | :--- |
+| Secret d'accès au registre | `gitlab-registry` |
+| API | 2 répliques, image `<registre>/padel365/padel365/api`, tag `1.4.0` |
+| Frontend | image `<registre>/padel365/padel365/web`, tag `1.4.0`, Service `NodePort` sur `30365` |
+
+<details class="tip" markdown>
+<summary><strong>Indice : où trouver le nom des clés ?</strong></summary>
+
+`cat charts/padel365/values.yaml` : reprenez la même hiérarchie, et n'écrivez que ce qui change.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le squelette</strong></summary>
+
+```yaml
+imagePullSecrets:
+  - name: ???
+api:
+  replicas: ???
+  image:
+    repo: ???
+    tag: "???"
+web:
+  image:
+    ???
+  service:
+    type: ???
+    nodePort: ???
+```
+
+</details>
+
+**À faire :** publiez votre environnement dans Git.
+
+**Terminal `bootstrap`**
+
+```bash
+# Prépare uniquement votre dossier
+git add envs/<prenom>
+# Crée le commit
+git commit -m "env(<prenom>): padel365 1.4.0"
+# Intègre les commits de vos collègues avant de pousser
+git pull --rebase
+# Publie
+git push
+```
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Seul votre dossier `envs/<prenom>` est dans le commit (`1 file changed`).
+
+![Terminal bootstrap : commit env(lea), git pull --rebase à jour, puis push sur main du dépôt gitops](img/atelier06-gitops-push.png)
+
+</details>
+
+### Étape 2 : Connecter le dépôt à Argo CD
+
+Le dépôt est privé : Argo CD a besoin de vos accès en lecture.
+
+**À faire :** déclarez le dépôt dans Argo CD.
+
+**Terminal `bootstrap`**
+
+```bash
+# Saisie masquée du jeton (inutile si JETON est encore défini)
+read -rsp "Jeton GitLab : " JETON; echo
+# Enregistre le dépôt et ses identifiants dans Argo CD
+argocd repo add "$GITLAB_URL/padel365/gitops.git" --username <votre identifiant GitLab> --password "$JETON"
+# La colonne STATUS doit afficher Successful
+argocd repo list
+```
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Terminal bootstrap : dépôt gitops ajouté à Argo CD, statut Successful](img/atelier06-repo-list.png)
+
+</details>
+
+### Étape 3 : Créer l'application
+
+**À faire :** écrivez la définition de l'application.
+
+**Terminal `bootstrap`**
+
+```bash
+# Ouvre un nouveau fichier, hors du dépôt
+nano ~/application.yaml
+```
+
+| Champ | Ce qu'il faut obtenir |
+| :--- | :--- |
+| Type d'objet | `Application`, API `argoproj.io/v1alpha1` |
+| Nom et namespace | `padel365-<prenom>`, dans `argocd` |
+| Projet | `default` |
+| Source | le dépôt GitOps, branche `main`, dossier du chart |
+| Valeurs | votre fichier, par un chemin **relatif au chart** |
+| Destination | le cluster où tourne Argo CD, namespace `padel365-dev` |
+
+<details class="tip" markdown>
+<summary><strong>Indice : découvrir les champs</strong></summary>
+
+`kubectl explain application.spec` puis `application.spec.source` et `application.spec.destination`. Un exemple proche est dans le cours.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le chemin relatif</strong></summary>
+
+Depuis `charts/padel365`, remontez de deux niveaux (`../../`) pour atteindre `envs/`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : l'adresse du cluster local</strong></summary>
+
+`https://kubernetes.default.svc`, dans `destination.server`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le squelette</strong></summary>
+
+```yaml
+apiVersion: ???
+kind: ???
+metadata:
+  name: ???
+  namespace: ???
+spec:
+  project: ???
+  source:
+    repoURL: ???
+    targetRevision: ???
+    path: ???
+    helm:
+      valueFiles:
+        - ???
+  destination:
+    server: ???
+    namespace: ???
+```
+
+</details>
+
+**À faire :** créez l'application et regardez son état, sans rien synchroniser.
+
+**Terminal `bootstrap`**
+
+```bash
+# Crée l'objet Application
+kubectl apply -f ~/application.yaml
+# Laisse à Argo CD le temps de comparer
+sleep 10
+# Affiche l'état de l'application et de chaque objet
+argocd app get padel365-<prenom>
+```
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Quels sont `Sync Status` et `Health Status` ? Pourquoi ?
+2. Combien d'objets Kubernetes l'application contient-elle ?
+3. Des pods tournent-ils déjà dans `padel365-dev` ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+```text
+Sync Policy:        Manual
+Sync Status:        OutOfSync from main (9e7b1ec)
+Health Status:      Missing
+
+GROUP  KIND         NAMESPACE     NAME          STATUS     HEALTH   HOOK  MESSAGE
+       Secret       padel365-dev  padel365-db   OutOfSync  Missing
+       Service      padel365-dev  padel365-api  OutOfSync  Missing
+       Service      padel365-dev  padel365-db   OutOfSync  Missing
+       Service      padel365-dev  padel365-web  OutOfSync  Missing
+apps   Deployment   padel365-dev  padel365-api  OutOfSync  Missing
+apps   Deployment   padel365-dev  padel365-web  OutOfSync  Missing
+apps   StatefulSet  padel365-dev  padel365-db   OutOfSync  Missing
+```
+
+Dans l'interface web, la tuile `padel365-<prenom>` montre le même état :
+
+![Application padel365-adam dans Argo CD avant synchronisation : APP HEALTH Missing, SYNC STATUS OutOfSync, 7 objets OutOfSync](img/atelier06-argocd-outofsync.png)
+
+</details>
+
+### Étape 4 : Synchroniser
+
+**À faire :** trouvez les commandes `argocd app` qui synchronisent l'application, puis **attendent** qu'elle soit saine (240 s au plus). Vérifiez ensuite les pods, et interrogez `/api/version` à travers le frontend (`http://$NOEUD:30365`).
+
+<details class="tip" markdown>
+<summary><strong>Indice : chercher la sous-commande</strong></summary>
+
+`argocd app --help` ; puis `argocd app wait --help` pour l'option de santé et celle de délai.
+
+</details>
+
+Dans l'interface web, ouvrez la tuile `padel365-<prenom>` : l'arbre relie chaque Deployment à ses pods.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Application padel365-adam dans Argo CD après synchronisation : Healthy, Synced, Sync OK ; chaque Deployment est relié à son ReplicaSet puis à ses pods](img/atelier06-argocd-synced-healthy.png)
+
+</details>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Le même résultat dans le terminal :
+
+![Terminal bootstrap : synchronisation réussie, application Synced et Healthy, quatre pods Running, puis /api/version](img/atelier06-sync-sain.png)
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : l'application reste <code>Progressing</code> ou <code>Degraded</code></strong></summary>
+
+* `ImagePullBackOff` dans `kubectl get pods` : adresse du registre, tag ou secret `gitlab-registry` erronés (`kubectl describe pod -n padel365-dev <pod>`).
+* `ComparisonError` dans `argocd app get` : chemin `valueFiles` faux, ou dossier `envs/<prenom>` non poussé.
+
+</details>
+
+---
+
+## Exercice 3 : Observer la réconciliation
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Une modification faite hors de Git s'appelle une **dérive** : Argo CD la voit immédiatement.
+* Avec **self-heal**, il l'annule : Git est la seule façon de changer le cluster.
+
+</div>
+
+### Étape 1 : Provoquer une dérive
+
+**À faire :** passez l'API à 5 répliques **sans passer par Git**, puis montrez, avec `argocd`, que l'application n'est plus conforme et **quelle ligne** diffère.
+
+<details class="tip" markdown>
+<summary><strong>Indice : modifier le cluster</strong></summary>
+
+Une sous-commande de `kubectl` change le nombre de répliques d'un Deployment.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : voir l'écart</strong></summary>
+
+`argocd app --help` : une sous-commande affiche les différences entre Git et le cluster.
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Quel est le statut de l'application ? Argo CD a-t-il corrigé l'écart ?
+2. Dans le `diff`, quelle valeur est dans Git ? Dans le cluster ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Dans le `diff`, la ligne `<` est le cluster, la ligne `>` est Git.
+
+![Terminal bootstrap : API passée à 5 répliques, application OutOfSync, le diff montre replicas 5 dans le cluster et 2 dans Git](img/atelier06-derive.png)
+
+</details>
+
+### Étape 2 : Activer l'automatisation
+
+**À faire :** activez la synchronisation automatique, **avec** réparation des dérives et suppression de ce qui disparaît de Git. Observez le nombre de répliques, puis supprimez le Deployment du frontend et regardez-le revenir.
+
+<details class="tip" markdown>
+<summary><strong>Indice : trois options</strong></summary>
+
+`argocd app set <application>` accepte `--sync-policy`, `--self-heal` et `--auto-prune`. Cherchez la valeur de la première dans `--help`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : le déclarer dans le YAML</strong></summary>
+
+La même chose s'écrit dans `application.yaml`, sous `spec.syncPolicy.automated` : `kubectl explain application.spec.syncPolicy.automated`.
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Combien de répliques a l'API ? Qui a fait ce changement ?
+2. Un collègue veut corriger la production en urgence avec `kubectl edit`. Que va-t-il se passer ? Que doit-il faire à la place ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+L'âge du Deployment `padel365-web` (15 s) montre qu'il vient d'être recréé par Argo CD.
+
+![Terminal bootstrap : automatisation activée, l'API revient à 2 répliques, le frontend supprimé est recréé en quelques secondes](img/atelier06-self-heal.png)
+
+</details>
+
+---
+
+## Exercice 4 : Déployer et revenir en arrière par Git
+
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>Ce que vous allez comprendre</strong></p>
+
+* Déployer = **committer**. Revenir en arrière = **`git revert`**. L'historique Git est le journal des déploiements.
+
+</div>
+
+### Étape 1 : Déployer la version 1.4.1
+
+**À faire :** déployez la version `1.4.1` de l'API et du frontend **uniquement avec Git** (message `deploy(<prenom>): padel365 1.4.1`), en intégrant d'abord les commits de vos collègues. Faites relire Git à Argo CD sans attendre, puis prouvez que la nouvelle version tourne et affichez l'historique des déploiements.
+
+<details class="tip" markdown>
+<summary><strong>Indice : pousser sans écraser les autres</strong></summary>
+
+`git pull --rebase` avant `git push`.
+
+</details>
+
+<details class="tip" markdown>
+<summary><strong>Indice : relire Git tout de suite</strong></summary>
+
+`argocd app get` accepte une option de rafraîchissement ; attendez 20 s, puis `argocd app wait` avec `--sync` et `--health`.
+
+</details>
+
+Le champ `commit` de `/api/version` doit avoir changé (`1.4.1`) ; le champ `version` vient du code de l'API et reste `1.4.0`.
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+![Terminal bootstrap : commit deploy(lea) 1.4.1 poussé, application Synced et Healthy, /api/version indique le commit 1.4.1, historique à deux déploiements](img/atelier06-deploy-141.png)
+
+</details>
+
+### Étape 2 : Revenir en arrière
+
+La version 1.4.1 pose problème : revenez à la précédente.
+
+**À faire :** revenez à la version précédente **sans supprimer de commit**, publiez, puis vérifiez `/api/version`.
+
+<details class="tip" markdown>
+<summary><strong>Indice : annuler un commit partagé</strong></summary>
+
+Vu à l'Atelier 01 et dans le cours : une commande crée le commit inverse. `git log --oneline` donne son identifiant ; `--no-edit` évite l'éditeur.
+
+</details>
+
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. Essayez `argocd app rollback padel365-<prenom> 1`. Que répond Argo CD ? Pourquoi est-ce logique en GitOps ?
+2. Comment sauriez-vous, dans un an, qui a déployé la 1.4.1 et quand elle a été retirée ?
+3. Dans le `Jenkinsfile` de Padel365, l'étape « Déployer (GitOps) » n'utilise ni `kubectl` ni `helm`. Que fait-elle, et quel avantage de sécurité en tirez-vous ?
+
+</div>
+
+<details class="example" markdown>
+<summary><strong>Résultat attendu</strong></summary>
+
+Le retour arrière est un **nouveau** déploiement (ID 2) : l'historique garde la trace du 1.4.1.
+
+![Terminal bootstrap : git revert du commit 1.4.1, push, /api/version revenu à 1.4.0, troisième entrée dans l'historique, rollback refusé car l'automatisation est active](img/atelier06-revert.png)
+
+</details>
+
+<details class="warning" markdown>
+<summary><strong>🔄 Repartez de zéro</strong></summary>
+
+**À faire :** supprimez l'application, ses objets et les données de la base.
+
+**Terminal `bootstrap`**
+
+```bash
+# Supprime l'application et tout ce qu'elle a déployé
+argocd app delete padel365-<prenom> --yes
+# Supprime le volume de la base, qu'un StatefulSet ne supprime jamais
+kubectl delete pvc --all -n padel365-dev
+```
+
+</details>
+
+---
+
+## À retenir
+
+* En GitOps, **Git décrit l'état voulu** ; un agent dans le cluster y ramène la réalité en continu.
+* `OutOfSync` signale un écart ; **self-heal** l'annule ; **prune** supprime ce qui a disparu de Git.
+* Déployer = committer, revenir en arrière = `git revert` : tout est tracé, relu et rejouable.
+* La CI (Jenkins) n'a **aucun accès au cluster** : elle écrit un tag dans Git, Argo CD fait le reste.
+
+Déployer ne prend plus qu'un commit. Mais on livre désormais aussi vite… les failles. L'Atelier 07 ajoute des **garde-fous de qualité et de sécurité** dans le pipeline.
+
+---
+
+## Critères de Validation (Checklist)
+
+- [ ] `argocd repo list` affiche `Successful` pour le dépôt `gitops`.
+- [ ] `argocd app get padel365-<prenom>` affiche `Synced` et `Healthy`.
+- [ ] Un Deployment supprimé à la main réapparaît seul.
+- [ ] `/api/version` a changé après votre commit, puis est revenu à sa valeur après `git revert`.
+- [ ] `argocd app history padel365-<prenom>` montre au moins 3 déploiements.

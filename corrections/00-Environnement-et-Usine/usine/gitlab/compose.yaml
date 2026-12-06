@@ -1,0 +1,33 @@
+# ==============================================================================
+# usine-gitlab : GitLab CE + registre d'images, certificats Let's Encrypt automatiques
+# Les valeurs ${…} viennent du fichier .env écrit par user-data-gitlab.sh (jamais versionné).
+# Registre PUBLIC et de confiance (Let's Encrypt) : obligatoire, car containerd sur les
+# nœuds du cluster et Docker sur bootstrap refusent un registre à certificat interne.
+# Images rangées sous le projet : <registre>/padel365/padel365/api et /web (Jenkinsfile).
+# ==============================================================================
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:19.5.9-ce.0
+    hostname: ${GITLAB_HOST}
+    restart: always
+    shm_size: 256m
+    ports:
+      - "80:80"     # défi Let's Encrypt (HTTP-01) puis redirection HTTPS
+      - "443:443"   # GitLab et registre (même port, noms différents)
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'https://${GITLAB_HOST}'
+        registry_external_url 'https://${REGISTRY_HOST}'
+        letsencrypt['enable'] = true
+        letsencrypt['contact_emails'] = ['${LETSENCRYPT_EMAIL}'].reject(&:empty?)
+        letsencrypt['auto_renew'] = true
+        gitlab_rails['initial_root_password'] = '${GITLAB_ROOT_PASSWORD}'
+        gitlab_rails['gitlab_shell_ssh_port'] = 2222
+        # t3.large (8 Gio) : GitLab seul sur la machine, réglages sobres
+        puma['worker_processes'] = 2
+        sidekiq['concurrency'] = 10
+        prometheus_monitoring['enable'] = false
+    volumes:
+      - /srv/gitlab/config:/etc/gitlab
+      - /srv/gitlab/logs:/var/log/gitlab
+      - /srv/gitlab/data:/var/opt/gitlab

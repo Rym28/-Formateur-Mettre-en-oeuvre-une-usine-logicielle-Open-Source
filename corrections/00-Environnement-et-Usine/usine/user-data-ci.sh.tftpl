@@ -1,0 +1,52 @@
+#!/bin/bash
+# Premier démarrage de usine-ci : Docker, puis Jenkins + SonarQube + Caddy (journal : /var/log/usine.log)
+exec > >(tee -a /var/log/usine.log) 2>&1
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+
+# SonarQube embarque Elasticsearch : il refuse de démarrer sous ces seuils
+cat > /etc/sysctl.d/99-sonarqube.conf <<'EOF'
+vm.max_map_count=524288
+fs.file-max=131072
+EOF
+sysctl --system
+
+apt-get update -q
+apt-get install -y -q docker.io docker-compose-v2
+systemctl enable --now docker
+usermod -aG docker ubuntu
+
+mkdir -p /opt/usine/jenkins
+cd /opt/usine
+echo '${compose_b64}'    | base64 -d > compose.yaml
+echo '${caddyfile_b64}'  | base64 -d > Caddyfile
+echo '${dockerfile_b64}' | base64 -d > jenkins/Dockerfile
+echo '${plugins_b64}'    | base64 -d > jenkins/plugins.txt
+echo '${casc_b64}'       | base64 -d > jenkins/casc.yaml
+
+cat > .env <<'EOF'
+JENKINS_HOST=${jenkins_host}
+SONAR_HOST=${sonar_host}
+GITLAB_HOST=${gitlab_host}
+REGISTRY_HOST=${registry_host}
+JENKINS_ADMIN_PASSWORD=${admin_password}
+EOF
+echo "DOCKER_GID=$(getent group docker | cut -d: -f3)" >> .env
+cat > stagiaires.env <<'EOF'
+${stagiaires_env}
+EOF
+chmod 600 .env stagiaires.env
+
+# SonarQube démarre avec admin/admin : on change ce mot de passe AVANT d'ouvrir Caddy sur Internet
+docker compose up -d --build sonar-db sonarqube jenkins
+set +x
+for i in $(seq 1 90); do
+  IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q sonarqube)")
+  if curl -s --max-time 5 "http://$IP:9000/api/system/status" | grep -q '"UP"'; then break; fi
+  sleep 10
+done
+curl -sf -u admin:admin -X POST "http://$IP:9000/api/users/change_password" \
+  -d login=admin -d previousPassword=admin --data-urlencode 'password=${sonar_password}'
+set -x
+docker compose up -d
+echo "==> usine-ci lancée : https://${jenkins_host} et https://${sonar_host}"

@@ -1,0 +1,5 @@
+padel365_matchs_enregistres_total
+sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[1m])) by (uri)
+sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{uri!~"/actuator.*"}[5m]))
+histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m])) by (le, uri))
+sum(increase(padel365_matchs_enregistres_total{namespace="$namespace"}[5m]))

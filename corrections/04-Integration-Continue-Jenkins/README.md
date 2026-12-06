@@ -1,0 +1,134 @@
+# Corrigé formateur — Atelier 04 : Intégration continue avec Jenkins
+
+> Confidentiel : à diffuser uniquement en fin d'atelier. Chapitre 5 du programme MG7080, objectif 4. Durée : 1 h.
+
+## Déroulé minuté
+
+| Durée | Séquence |
+| :--- | :--- |
+| 5 min | Étape 0 : clone, branche `feature/ci-<prenom>` |
+| 12 min | Exercice 1 : pipeline minimal, premier push, premier build déclenché par le webhook |
+| 15 min | Exercice 2 : Build + Tests, rapport de tests, test cassé puis `git revert` |
+| 20 min | Exercice 3 : `environment`, étape Image (écrite par le stagiaire), Publier, `docker pull` depuis `bootstrap` |
+| 8 min | Exercice 4 : comparaison Jenkins / GitHub Actions / GitLab CI, débrief |
+
+Le premier build de chaque stagiaire télécharge les dépendances Maven (environ 1 à 2 min) ; les suivants profitent du cache `~/.m2` de l'agent. Lancer le premier push de l'exercice 1 dès que possible.
+
+## Ce que le stagiaire doit trouver
+
+Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais à la solution.
+
+Solution : [solution/Jenkinsfile](solution/Jenkinsfile) (non jouée dans un Jenkins réel). Régression : `Equipe.A` devient `Equipe.B` dans `victoire_en_deux_sets` ; réparation : `git revert --no-edit HEAD`.
+
+## Préparation de l'usine (avant la session)
+
+Jenkins tourne sur l'instance `usine-ci` (voir la fiche de l'Atelier 00). À préparer :
+
+1. **Agent `docker`** : un agent (ou le nœud intégré) portant l'étiquette `docker`, avec Java 21, Maven 3.9, le client Docker et l'accès au démon Docker (Trivy, Cosign et yq servent aux Ateliers 06 et 07). Le pipeline de l'atelier n'utilise que Java, Maven et Docker.
+2. **Plugins** : Pipeline (`workflow-aggregator`), Git, Pipeline: Multibranch, JUnit, Credentials Binding, **Multibranch Scan Webhook Trigger** ; pour les Ateliers 06 et 07 : SonarQube Scanner (`sonar`).
+3. **Variable globale** `PADEL365_REGISTRY_HOST` = adresse du registre GitLab (sans `https://`), et `PADEL365_GITLAB_HOST` = adresse de GitLab : *Administrer Jenkins* → *System* → *Global properties* → *Environment variables*. Le `Jenkinsfile` de l'atelier et celui de `main` les lisent ; sans elles, il vise `registry.local` et `gitlab.local`.
+4. **Credential `registry`** (type *Username with password*) : un compte GitLab (ou un jeton de déploiement du projet) avec les droits `read_registry` et `write_registry` sur `padel365/padel365`.
+5. **Credential de lecture du dépôt** (type *Username with password*, jeton `read_repository`) pour le job.
+6. **Job `padel365`** de type *Multibranch Pipeline* :
+   * source *Git*, dépôt `https://<gitlab>/padel365/padel365.git`, credential de lecture ;
+   * comportements : découverte des branches, puis filtre par nom avec caractères génériques, **inclure `feature/ci-*`** : seules les branches des stagiaires sont construites (ni `main`, ni les branches `pratique-*`, dont le pipeline complet exige SonarQube) ;
+   * *Scan Multibranch Pipeline Triggers* : déclenchement par webhook (plugin Multibranch Scan Webhook Trigger), jeton `padel365`.
+7. **Webhook GitLab** : projet `padel365/padel365` → *Settings* → *Webhooks*, URL `https://<jenkins>/multibranch-webhook-trigger/invoke?token=padel365`, événement *Push events*. À chaque push, GitLab appelle Jenkins, qui scanne les branches et lance le build de celles qui ont changé.
+8. **Comptes Jenkins** : un compte par stagiaire (ou l'authentification GitLab), avec au minimum la lecture des jobs et la consultation des builds.
+9. **Registre GitLab** : activé sur le projet `padel365/padel365`. Les images se rangent obligatoirement **sous un projet** (`<registre>/padel365/padel365/api`) : le registre GitLab refuse une image directement sous le groupe (`<registre>/padel365/api`).
+
+Vérifier avant la session, avec une branche `feature/ci-test` contenant le corrigé ci-dessous : un push déclenche le build, les 5 étapes passent, l'image apparaît dans le registre.
+
+## Corrigé : `Jenkinsfile` attendu en fin d'atelier
+
+```groovy
+pipeline {
+  agent { label 'docker' }
+
+  environment {
+    PRENOM        = 'lea'
+    REGISTRY_HOST = "${env.PADEL365_REGISTRY_HOST ?: 'registry.local'}"
+    TAG           = "ci-${PRENOM}-${env.GIT_COMMIT.take(8)}"
+    IMAGE_API     = "${REGISTRY_HOST}/padel365/padel365/api:${TAG}"
+  }
+
+  stages {
+    stage('Outils') {
+      steps {
+        echo "Pipeline de lea, branche ${env.BRANCH_NAME}"
+        sh 'java -version && mvn -v && docker --version'
+      }
+    }
+
+    stage('Build') {
+      steps {
+        dir('api') { sh 'mvn -B -DskipTests package' }
+      }
+    }
+
+    stage('Tests') {
+      steps {
+        dir('api') { sh 'mvn -B verify' }
+      }
+      post {
+        always { junit 'api/target/surefire-reports/*.xml' }
+      }
+    }
+
+    stage('Image') {
+      steps {
+        sh 'docker build -t $IMAGE_API api/'
+      }
+    }
+
+    stage('Publier') {
+      steps {
+        withCredentials([usernamePassword(credentialsId: 'registry',
+            usernameVariable: 'U', passwordVariable: 'P')]) {
+          sh 'echo $P | docker login $REGISTRY_HOST -u $U --password-stdin'
+          sh 'docker push $IMAGE_API'
+        }
+      }
+    }
+  }
+
+  post {
+    success { archiveArtifacts artifacts: 'api/target/padel365-api.jar', fingerprint: true }
+    always  { sh 'docker logout $REGISTRY_HOST || true' }
+  }
+}
+```
+
+Le `Jenkinsfile` de `main` est le pipeline complet (Qualité, Quality Gate, Scan, SBOM et signature, Déployer) : il sert aux Ateliers 06 et 07. Ses étapes `Publier` et suivantes ne s'exécutent que sur `main`.
+
+## Réponses attendues
+
+**Exercice 1**
+1. Le push : GitLab a appelé le webhook de Jenkins, qui a scanné les branches, découvert `feature/ci-<prenom>` (nouvelle ou modifiée) et lancé son build.
+2. `feature/ci-<prenom>` : la variable `BRANCH_NAME` est fournie par le job *Multibranch Pipeline*, qui crée un sous-job par branche.
+3. Dans le dépôt, à la racine de la branche : le pipeline est versionné, relu en Merge Request et propre à chaque branche, comme le code (Pipeline as Code).
+
+**Exercice 2, étape 1**
+1. 13 tests : 10 dans `ScoreTest` (dont les cas paramétrés), 1 dans `ClassementServiceTest`, 2 dans `VersionControllerTest`.
+2. Les tests sont lancés à l'étape suivante (`mvn verify`) : une étape = une responsabilité, et le journal montre clairement si c'est la compilation ou les tests qui échouent.
+
+**Exercice 2, étape 2**
+1. Jenkins, quelques minutes après le push (durée du build), avant toute Merge Request et tout déploiement : c'est la boucle de retour rapide de l'intégration continue.
+2. `git revert` crée un nouveau commit qui annule le précédent sans réécrire l'historique déjà partagé ; `git reset` suivi d'un push forcé réécrirait la branche distante.
+
+**Exercice 3**
+1. Le tag contient les 8 premiers caractères du commit (`ci-<prenom>-<commit>`) : `git show <commit>` retrouve le code exact.
+2. Non : le `Jenkinsfile` ne contient que l'identifiant `registry`. Le mot de passe est stocké, chiffré, dans les credentials Jenkins ; `withCredentials` l'injecte le temps de l'étape et Jenkins le masque dans le journal.
+3. Le jar de l'API (`padel365-api.jar`), avec son empreinte : il permet de récupérer le binaire exact produit par ce build, et de le retrouver d'un build à l'autre (fingerprint).
+
+**Exercice 4**
+1. Non : `when { branch 'main' }` n'exécute l'étape que sur `main`. Équivalent GitHub Actions : `if: github.ref == 'refs/heads/main'` sur le job ou l'étape, ou un filtre `on: push: branches: [main]`.
+2. GitLab CI : intégré au dépôt (pas de serveur à maintenir, résultats affichés dans la Merge Request, runners partagés). Jenkins : outil déjà en place, très extensible (plugins), indépendant de la forge Git, pipelines existants à ne pas réécrire.
+
+## Points de vigilance
+
+* **Le webhook ne déclenche rien** : vérifier dans GitLab (*Settings* → *Webhooks* → *Recent events*) le code de réponse de Jenkins, puis l'URL et le jeton. En secours, le stagiaire peut lancer un scan depuis la page du job.
+* **`docker push` refusé (`denied`)** : credential `registry` sans droit d'écriture, ou image hors du projet (`<registre>/padel365/api` au lieu de `<registre>/padel365/padel365/api`).
+* **`No such DSL method 'junit'`** ou **`withCredentials`** : plugin JUnit ou Credentials Binding absent.
+* **Erreur de syntaxe du `Jenkinsfile`** (accolade manquante après les ajouts successifs) : le build échoue immédiatement avec `WorkflowScript: … expecting '}'` ; faire relire la structure `pipeline { agent … environment { … } stages { … } post { … } }`.
+* **Guillemets doubles dans `sh "echo $P …"`** : Jenkins affiche un avertissement d'interpolation de secret ; c'est l'occasion d'expliquer la règle des guillemets simples.
