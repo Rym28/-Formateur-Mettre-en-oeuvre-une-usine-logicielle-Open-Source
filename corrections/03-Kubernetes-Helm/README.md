@@ -19,7 +19,8 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 * **Branche de départ** : `templates/api-deployment.yaml` est remplacé par [depart/api-deployment.yaml](depart/api-deployment.yaml) (5 lignes à `???` : `replicas`, `image`, nom et numéro du port, utilisateur de la base, `resources`). Les sondes y sont déjà écrites : le stagiaire n'y touche pas.
 * Solutions : [solution/](solution/).
-* Commandes : `helm template padel365 . -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `helm upgrade --install padel365 . -n padel365-dev --create-namespace -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `kubectl get pods -n padel365-dev --watch` ; `helm history padel365 -n padel365-dev` ; `helm rollback padel365 1 -n padel365-dev`.
+* Données dans l'énoncé (exercice 3) : `echo $REGISTRE`, `micro ~/mes-valeurs.yaml`, un exemple de ligne `repo:` complète, et les trois `helm template … -f values-dev.yaml -f ~/mes-valeurs.yaml --show-only templates/{api-deployment,web-deployment,services}.yaml`. Le stagiaire n'écrit que le contenu de `mes-valeurs.yaml`.
+* Commandes à retrouver : `helm upgrade --install padel365 . -n padel365-dev --create-namespace -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `kubectl get pods -n padel365-dev --watch` ; `helm history padel365 -n padel365-dev` ; `helm rollback padel365 1 -n padel365-dev`.
 
 ## Préparation (avant la session)
 
@@ -59,7 +60,13 @@ Fichier complet : [solution/api-deployment.yaml](solution/api-deployment.yaml).
 2. Les 5 étiquettes communes (`app.kubernetes.io/part-of`, `instance`, `version`, `managed-by: Helm`, `helm.sh/chart`) : définies une fois dans `_helpers.tpl`, identiques sur tous les objets, elles permettent de tout sélectionner d'un coup.
 3. `replicas: 1` devient `replicas: 4`.
 
+**Exercice 3, étape 1** : voir [solution/mes-valeurs.yaml](solution/mes-valeurs.yaml). Erreurs fréquentes : `$REGISTRE` écrit tel quel dans le YAML (non remplacé : `InvalidImageName`) ; `:1.4.0` ajouté au bout de `repo` (l'image devient `…/api:1.4.0:1.4.0`) ; `nodePort` placé sous `web` au lieu de `web.service`.
+
 **Exercice 3, étape 2**
+1. Un Secret n'est utilisable que par les pods de **son** namespace : les pods de Padel365 tournent dans `padel365-dev`.
+2. `docker login` range les identifiants sur `bootstrap` seulement ; les images sont téléchargées par le kubelet de **chaque nœud**, qui ne lit que les Secrets cités par `imagePullSecrets`.
+
+**Exercice 3, étape 3**
 1. De `values-dev.yaml` (`api.image.tag: "1.4.0"`) : `mes-valeurs.yaml` ne remplace que les clés qu'il contient.
 2. `values-dev.yaml` l'emporterait sur les clés communes : `api.replicas` reviendrait à `1` au lieu de `2`. Le dernier fichier gagne, clé par clé.
 3. `values.yaml` est commun à tous les environnements et versionné : un réglage propre à un cluster va dans un fichier de valeurs à part.

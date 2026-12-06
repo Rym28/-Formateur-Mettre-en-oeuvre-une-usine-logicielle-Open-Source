@@ -1,3 +1,5 @@
+# ~/mes-valeurs.yaml : <REGISTRE> = adresse affichée par « echo $REGISTRE »
+# (usine actuelle : registry.3-228-190-10.sslip.io)
 imagePullSecrets:
   - name: gitlab-registry
 api:
