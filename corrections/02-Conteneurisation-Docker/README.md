@@ -77,7 +77,6 @@ ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/padel365
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
-      GIT_COMMIT: ${GIT_COMMIT:-local}
     ports:
       - "8081:8080"
 
