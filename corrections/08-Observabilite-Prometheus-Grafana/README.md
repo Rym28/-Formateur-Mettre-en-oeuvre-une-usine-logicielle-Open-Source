@@ -18,7 +18,7 @@ Si le temps manque : sauter l'étape 3 de l'exercice 2 (lecture du `ServiceMonit
 
 Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais à la solution.
 
-* **Branche de départ** : supprimer aussi `charts/padel365/templates/monitoring.yaml`, qui contient la solution.
+* **Branche de départ** : le chart simplifié ne contient ni `ServiceMonitor` ni `PrometheusRule` (`monitoring.yaml` supprimé) : le stagiaire les écrit, rien ne lui donne la solution.
 * Solutions : [solution/](solution/) (ServiceMonitor, alerte, requêtes). Validées par schéma et par `promtool`, pas sur un cluster.
 * Application : `kubectl apply -n padel365-dev -f ~/servicemonitor.yaml`, puis `~/alerte.yaml`.
 

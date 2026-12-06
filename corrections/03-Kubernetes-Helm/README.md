@@ -8,7 +8,7 @@
 | :--- | :--- |
 | 5 min | Étape 0 : `ssh bootstrap`, clone, branche de départ |
 | 10 min | Exercice 1 : lecture de `k8s/` et du chart |
-| 12 min | Exercice 2 : les trois `???`, `helm lint`, `helm template` |
+| 12 min | Exercice 2 : les cinq `???`, `helm lint`, `helm template` |
 | 8 min | Exercice 3 : `~/mes-valeurs.yaml`, vérification de la fusion |
 | 22 min | Exercice 4 : installation (2 min d'attente), version, self-healing, livraison défectueuse, rollback, coût, désinstallation |
 | 3 min | « À retenir » et transition vers l'Atelier 04 |
@@ -17,7 +17,7 @@
 
 Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais à la solution.
 
-* **Branche de départ** : `templates/api-deployment.yaml` est remplacé par [depart/api-deployment.yaml](depart/api-deployment.yaml) (8 trous, au lieu de 3).
+* **Branche de départ** : `templates/api-deployment.yaml` est remplacé par [depart/api-deployment.yaml](depart/api-deployment.yaml) (5 lignes à `???` : `replicas`, `image`, nom et numéro du port, utilisateur de la base, `resources`). Les sondes y sont déjà écrites : le stagiaire n'y touche pas.
 * Solutions : [solution/](solution/).
 * Commandes : `helm template padel365 . -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `helm upgrade --install padel365 . -n padel365-dev --create-namespace -f values-dev.yaml -f ~/mes-valeurs.yaml` ; `kubectl get pods -n padel365-dev --watch` ; `helm history padel365 -n padel365-dev` ; `helm rollback padel365 1 -n padel365-dev`.
 
@@ -25,10 +25,7 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 
 1. **Images dans le registre de l'usine.** Le pipeline de l'Atelier 04 n'a pas encore tourné : publiez vous-même `api` et `web` en `1.4.0` dans le registre GitLab de l'usine, sous `<REGISTRE>/padel365/padel365/api` et `<REGISTRE>/padel365/padel365/web` (`docker build` puis `docker push` depuis `api/` et `web/` de la branche `main`). Communiquez l'adresse `<REGISTRE>` aux stagiaires.
 2. **Accès au registre :** le projet `padel365/padel365` de l'usine est **privé** (vérifié le 4 décembre 2026 : téléchargement anonyme refusé, `access forbidden`). L'énoncé fait donc créer à chaque stagiaire le secret `gitlab-registry` (exercice 3, étape 2) **avant** l'installation, et `~/mes-valeurs.yaml` le cite par `imagePullSecrets`. Créé après coup, il fausse la numérotation des révisions et le retour à la révision 1 (sans secret) ne marche que grâce aux images déjà présentes sur les nœuds.
-3. **Branche `pratique-4.2-depart`** du dépôt Padel365 (copie de travail du formateur : `c:\Traning\ib-cegos\padel365`), créée à partir de `main` : dans `charts/padel365/templates/api-deployment.yaml`, remplacer
-   * `replicas: {{ .Values.api.replicas }}` par `replicas: ???`
-   * `image: {{ include "padel365.image" .Values.api }}` par `image: ???`
-   * la ligne `{{- toYaml .Values.api.resources | nindent 12 }}` (sous `resources:`) par `???` à la même indentation.
+3. **Branche `pratique-4.2-depart`** du dépôt Padel365 (copie de travail du formateur : `c:\Traning\ib-cegos\padel365`), créée à partir de `main` : le chart y est **simplifié** (sans Ingress, supervision intégrée, OpenTelemetry ni base externe ; une seule sonde, `readinessProbe`), et `charts/padel365/templates/api-deployment.yaml` est remplacé par [depart/api-deployment.yaml](depart/api-deployment.yaml). Le script `~/pousser-chart-simplifie.sh` de `bootstrap` applique la simplification à toutes les branches (padel365 et gitops) ; vérifier `grep -c "???" charts/padel365/templates/api-deployment.yaml` = `5`.
 
    `web-deployment.yaml` reste complet : c'est le modèle. Committer `chore: préparer la pratique 4.2`.
 4. **Cluster de l'Atelier 00** : StorageClass `local-path` par défaut (volume de la base), NodePorts ouverts sur Internet (le Service web utilise `30365`). Vérifier que `30365` n'est pas déjà pris.
@@ -38,8 +35,12 @@ Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais �
 ```yaml
   replicas: {{ .Values.api.replicas }}
           image: {{ include "padel365.image" .Values.api }}
+            - { name: http, containerPort: 8080 }
+              value: {{ .Values.db.user | quote }}
             {{- toYaml .Values.api.resources | nindent 12 }}
 ```
+
+Fichier complet : [solution/api-deployment.yaml](solution/api-deployment.yaml).
 
 ## Réponses attendues
 
