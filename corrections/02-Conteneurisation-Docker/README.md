@@ -136,7 +136,6 @@ git push -u origin pratique-3.1-depart
 **Exercice 2, étape 2** (mesuré sur `bootstrap` le 4 décembre 2026 : `simple` 1,13 Go, `dev` 417 Mo)
 1. Rapport de 2,7. Le JDK, Maven, les bibliothèques téléchargées (`.m2`), les sources et `target/` : tout ce qui sert à construire reste dans l'étape `build`, qui n'est pas livrée.
 2. Moins de stockage dans le registre, moins de transfert réseau à chaque déploiement (×10 serveurs, ×chaque version), démarrage plus rapide des nouveaux nœuds, moins de transfert facturé ; et moins de logiciels donc moins de vulnérabilités à corriger (Atelier 07, Trivy).
-3. `target/` : le JAR est fabriqué dans Docker ; un `target/` local, inutile et volumineux (peut-être périmé), rendrait les constructions non reproductibles. `.env` : secrets, qui finiraient dans le contexte et potentiellement dans l'image.
 
 **Exercice 2, étape 3**
 1. `WORKDIR /src`, `COPY pom.xml .`, `RUN mvn … dependency:go-offline` (et côté exécution `WORKDIR /app`, `RUN addgroup…`) sont `CACHED` (vérifié). `COPY src ./src` est rejouée parce que le contenu de `src` a changé : le cache est invalidé à partir de la première couche dont l'entrée change, et toutes les suivantes sont rejouées.
