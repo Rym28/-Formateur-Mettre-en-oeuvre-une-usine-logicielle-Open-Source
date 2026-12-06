@@ -29,7 +29,7 @@ SECRETS=(
   ':(exclude,glob)**/.jeton*'    ':(exclude,glob)**/*.age'
   ':(exclude,glob)**/__pycache__/**'
   ':(exclude,glob)**/target/**'  ':(exclude,glob)**/node_modules/**'
-  ':(exclude,glob)**/*.jar'
+  ':(exclude,glob)**/*.jar'      ':(exclude,glob)**/~$*'
 )
 # Contenu public (règles du .gitignore) + contenu réservé au formateur (forcé)
 g add -A -- . "${SECRETS[@]}"
