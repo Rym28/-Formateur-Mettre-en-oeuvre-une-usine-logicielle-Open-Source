@@ -186,6 +186,8 @@ sum(increase(padel365_matchs_enregistres_total{namespace="$namespace"}[5m]))
 | `increase(…[5m])` | combien il a augmenté pendant les 5 dernières minutes |
 | `sum(…)` | additionne toutes les instances (tous les pods de l'API) |
 
+Valeur affichée : environ **3** (3,1 lors du rejeu du 7 décembre 2026) : `increase` **extrapole** aux bords de la fenêtre, d'où les décimales. C'est normal ; le dire si un stagiaire s'en étonne.
+
 1. Le compteur brut est un **cumul** depuis le démarrage du pod ; `increase(…[5m])` donne le nombre de matchs des **5 dernières minutes**, et compense les remises à zéro au redémarrage.
 2. **Exporter** le JSON du tableau (menu *Export* du tableau) et le **versionner** dans `monitoring/` par une Merge Request, comme le tableau RED : il sera rechargé par la ConfigMap à chaque installation.
 
@@ -209,7 +211,7 @@ kubectl delete namespace padel365-dev
 
 ## Testé
 
-**Allègement du 7 décembre 2026** (mises en situation du programme seulement) : retirés le témoin de version, la série de requêtes PromQL, la `PrometheusRule` et la panne simulée ; le reste (dépendance, image, ServiceMonitor, cible, trafic, tableau RED, panneau) est inchangé et a été rejoué les 5 et 6 décembre ci-dessous. La requête `padel365_matchs_enregistres_total` → 3 vient de ces rejeux.
+**Rejoué sur l'usine réelle le 7 décembre 2026, après allègement** (compte `testeur2`, branche `pratique-9.1-depart` réelle, commandes de l'énoncé) : lecture (`padel365.matchs.enregistres`, `include: health,info,prometheus`) ; dépendance ajoutée, image `metriques-testeur2` construite et publiée ; déploiement Helm (`padel365-api` et `padel365-web` *successfully rolled out*) ; `ServiceMonitor` de la solution appliqué : cible `serviceMonitor/padel365-dev/padel365-api/0` **up** en 20 s ; `k6` 0 % d'échec ; 3 matchs (`201`) ; `padel365_matchs_enregistres_total` → **3** ; requête du panneau `sum(increase(…[5m]))` → 3,1 ; tableau RED chargé par la ConfigMap en 20 s (6 panneaux) ; nettoyage OK. Non rejoué : les clics de l'ajout de panneau dans Grafana (inchangés, vérifiés le 5 décembre).
 
 ### Test sur AWS Academy (5 décembre 2026, stagiaire `adam`)
 
