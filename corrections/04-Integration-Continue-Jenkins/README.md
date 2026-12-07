@@ -18,7 +18,7 @@ Le premier build de chaque stagiaire télécharge les dépendances Maven (enviro
 
 Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais à la solution.
 
-* **À écrire par le stagiaire** (instructions DevOps simples) : les commandes Maven des étapes `Build` et `Tests` et le chemin des rapports `junit` (squelette fourni), `docker build -t $IMAGE_API api/` (étape `Image`), `docker push $IMAGE_API` (étape `Publier`), et les commandes Git (`git commit`, `git push`, `git revert`).
+* **À écrire par le stagiaire** (instructions DevOps simples) : les commandes Maven des étapes `Build` et `Tests` et le chemin des rapports `junit` (squelette fourni), `docker build -t $IMAGE_API api/` (étape `Image`), `docker push $IMAGE_API` (étape `Publier`), et le commit et push de la régression (vus à l'Atelier 01). `git revert` est **donné** dans l'énoncé : l'Atelier 01 ne le fait pas pratiquer.
 * **Fourni prêt** (Groovy) : le bloc `environment` (nom et tag de l'image), le bloc `withCredentials` avec la connexion au registre, le bloc final `post` (archivage du JAR, déconnexion). La régression se fait dans `micro` (une lettre à changer), sans commande `sed`.
 * Solution : [solution/Jenkinsfile](solution/Jenkinsfile), identique à l'annexe de l'énoncé (prénom `lea`). **Jouée dans le Jenkins de l'usine le 7 décembre 2026** (branche `feature/ci-testeur`, build #2 `SUCCESS` : 13 tests, `Login Succeeded` avec mot de passe masqué `****`, image `ci-testeur-29ea1604` publiée, JAR archivé).
 
@@ -110,12 +110,13 @@ git diff
 git commit -am "test: régression volontaire"               # (à trouver)
 git push                                                   # (à trouver)
 # build rouge : Tests → victoire_en_deux_sets en échec
-git revert --no-edit HEAD                                  # (à trouver)
+git revert --no-edit HEAD                                  # donnée dans l'énoncé (première rencontre)
+git log --oneline -3
 git push
 ```
 
 1. Jenkins, quelques minutes après le push (durée du build), avant toute Merge Request et tout déploiement : c'est la boucle de retour rapide de l'intégration continue.
-2. `git revert` crée un nouveau commit qui annule le précédent sans réécrire l'historique déjà partagé ; `git reset` suivi d'un push forcé réécrirait la branche distante.
+2. Non : on voit le commit fautif puis le commit « Revert … » qui l'annule. `git revert` ajoute un commit inverse sans réécrire l'historique : les collègues qui ont déjà récupéré la branche n'ont aucun conflit, et l'équipe garde la trace de l'erreur. (À l'oral, si la question vient : `git reset` suivi d'un push forcé réécrirait la branche distante.)
 
 ### Exercice 3 : construire et publier l'image
 
