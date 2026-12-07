@@ -48,7 +48,16 @@ cat modules/vpc/variables.tf modules/vpc/outputs.tf
 ```
 
 1. Entrées (blocs `variable` de `modules/vpc/variables.tf`) : `nom`, `cidr`, `cidr_admin`. Sorties (blocs `output` de `modules/vpc/outputs.tf`) : `vpc_id`, `subnet_id`, `security_group_id`.
-2. Sans `default` : `env`, `cle_ssh_publique`, `cidr_admin`, `passphrase_etat`.
+2. Quatre variables n'ont **pas** de ligne `default = …` : `env`, `cle_ssh_publique`, `cidr_admin` et `passphrase_etat`. Seule `region` en a une (`us-east-1`). Conséquence : OpenTofu ne peut pas deviner leur valeur, il faut la lui donner à l'exécution, sinon il la demande ou s'arrête (`No value for required variable`). Dans l'atelier, chacune est fournie au bon endroit :
+
+    | Variable | Pourquoi pas de valeur par défaut | Fournie par |
+    | :--- | :--- | :--- |
+    | `env` | elle change d'un environnement à l'autre (dev, recette, prod) | `formation.tfvars` (exercice 1, étape 6) |
+    | `cle_ssh_publique` | propre à chaque stagiaire | `export TF_VAR_cle_ssh_publique=…` (exercice 2, étape 1) |
+    | `cidr_admin` | propre à chaque stagiaire (l'IP de son bootstrap) | `export TF_VAR_cidr_admin=…` |
+    | `passphrase_etat` | secrète : jamais dans un fichier | `read -s` puis `export TF_VAR_passphrase_etat` |
+
+    À faire dire au stagiaire : « pas de défaut » ne veut pas dire « facultative », au contraire, c'est une valeur **obligatoire**.
 3. `encryption` chiffre l'état avec une clé dérivée de la passphrase (`pbkdf2`, `aes_gcm`).
 
 **Étapes 2 à 6 : écrire le code** : [solution/infra/main.tf](solution/infra/main.tf), [variables-ajout.tf](solution/infra/variables-ajout.tf) (à coller à la fin de `variables.tf`), [outputs.tf](solution/infra/outputs.tf), [formation.tfvars](solution/infra/formation.tfvars). Le squelette `data "aws_ami"` et le bloc `validation` sont donnés dans l'énoncé.
