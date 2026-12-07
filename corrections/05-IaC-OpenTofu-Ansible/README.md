@@ -20,7 +20,7 @@ Branche `pratique-6.1-depart` : à partir de `main`, remplacer `infra/main.tf`, 
 
 ## Solutions
 
-Dossier [solution](solution/). `variables-ajout.tf` se colle à la fin de `variables.tf`.
+Dossier [solution](solution/) : un projet **complet et autonome** (fichiers fournis par la branche de départ, plus ceux complétés par le stagiaire). Il se vérifie tel quel : `cd solution/infra && tofu init -backend=false && tofu validate`. Les deux variables ajoutées par le stagiaire sont à la fin de `variables.tf` (`nb_nodes`, `instance_type`).
 
 ## Corrigé, exercice par exercice
 
@@ -60,7 +60,7 @@ cat modules/vpc/variables.tf modules/vpc/outputs.tf
     À faire dire au stagiaire : « pas de défaut » ne veut pas dire « facultative », au contraire, c'est une valeur **obligatoire**.
 3. `encryption` chiffre l'état avec une clé dérivée de la passphrase (`pbkdf2`, `aes_gcm`).
 
-**Étapes 2 à 6 : écrire le code** : [solution/infra/main.tf](solution/infra/main.tf), [variables-ajout.tf](solution/infra/variables-ajout.tf) (à coller à la fin de `variables.tf`), [outputs.tf](solution/infra/outputs.tf), [formation.tfvars](solution/infra/formation.tfvars). L'étape 4 (`data "aws_ami"` et `aws_key_pair`) est **donnée prête**. À l'étape 5, les variables et la machine sont des squelettes où les lignes difficiles sont écrites (validation, références au module, disque, `Name` avec `count.index`) : le stagiaire complète 3 `???` dans `variables.tf` (`number`, `string`, `t3.small`) et 4 dans `main.tf` (`var.nb_nodes`, `data.aws_ami.ubuntu.id`, `var.instance_type`, `aws_key_pair.formation.key_name`). Il écrit seul le provider, l'appel du module, la sortie et les valeurs.
+**Étapes 2 à 6 : écrire le code** : [solution/infra/main.tf](solution/infra/main.tf), [variables.tf](solution/infra/variables.tf) (les deux dernières variables), [outputs.tf](solution/infra/outputs.tf), [formation.tfvars](solution/infra/formation.tfvars). L'étape 4 (`data "aws_ami"` et `aws_key_pair`) est **donnée prête**. À l'étape 5, les variables et la machine sont des squelettes où les lignes difficiles sont écrites (validation, références au module, disque, `Name` avec `count.index`) : le stagiaire complète 3 `???` dans `variables.tf` (`number`, `string`, `t3.small`) et 4 dans `main.tf` (`var.nb_nodes`, `data.aws_ami.ubuntu.id`, `var.instance_type`, `aws_key_pair.formation.key_name`). Il écrit seul le provider, l'appel du module, la sortie et les valeurs.
 
 1. `cidr_admin` (l'IP de bootstrap) est personnelle et `passphrase_etat` est secrète : ni l'une ni l'autre ne va dans un fichier versionné ; elles passent par `TF_VAR_…`.
 2. Réseau (module) et clé d'abord, machines ensuite. L'ordre n'est écrit nulle part : OpenTofu le déduit des références (`module.reseau.subnet_id`, `aws_key_pair.formation.key_name`).
@@ -83,7 +83,7 @@ tofu plan -var-file=formation.tfvars -var nb_nodes=5       # question 3
 
 1. `Plan: 9 to add` : 6 lignes `# module.reseau…` (VPC, sous-réseau, passerelle Internet, table de routage, association, groupe de sécurité), plus la clé et les 2 machines.
 2. AWS attribue l'IP publique au démarrage de la machine, donc après l'`apply` : OpenTofu ne peut pas la connaître avant.
-3. Refus : `nb_nodes doit être compris entre 1 et 3.`, au moment du `plan`, avant tout appel à AWS (la validation porte sur les variables).
+3. Refus : `Error: Invalid value for variable … nb_nodes doit être compris entre 1 et 3.` Le `plan` a déjà lu AWS (image Ubuntu, zones : il affiche même `Plan: 7 to add`), mais il s'arrête sur l'erreur : aucun plan utilisable, rien n'est créé. C'est le rôle de la contrainte : refuser une valeur absurde avant toute création.
 
 **Étape 3 : idempotence, étiquettes**
 
