@@ -31,9 +31,9 @@ variable "passphrase_etat" {
 
 variable "nb_nodes" {
   description = "Nombre de machines (1 à 3)"
-  type        = number
+  type        = number # un nombre
   default     = 1
-  validation {
+  validation { # contrainte fournie : refuser moins de 1 ou plus de 3
     condition     = var.nb_nodes >= 1 && var.nb_nodes <= 3
     error_message = "nb_nodes doit être compris entre 1 et 3."
   }
@@ -41,6 +41,6 @@ variable "nb_nodes" {
 
 variable "instance_type" {
   description = "Type des machines"
-  type        = string
-  default     = "t3.small"
+  type        = string     # un texte
+  default     = "t3.small" # la taille t3.small
 }

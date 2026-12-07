@@ -1,6 +1,6 @@
 # Corrigé formateur — Atelier 05 : OpenTofu et Ansible
 
-> Confidentiel. Chapitre 6, objectif 5. Durée : **50 min** (le stagiaire complète des squelettes).
+> Confidentiel. Chapitre 6, objectif 5. Durée : **55 min** (le stagiaire complète des squelettes).
 
 ## Déroulé minuté
 
@@ -8,11 +8,11 @@
 | :--- | :--- |
 | 5 min | Étape 0 et lecture |
 | 15 min | Exercice 1 : compléter le code OpenTofu |
-| 12 min | Exercice 2 |
+| 15 min | Exercice 2 (dont 3 machines, puis retour à 2) |
 | 15 min | Exercice 3 : compléter le playbook |
 | 3 min | Exercice 4 |
 
-Retard ? Faire sauter `--check --diff` (exercice 3, étape 3). Aider en renvoyant à l'indice suivant, pas à la solution.
+Retard ? Faire sauter l'étape 4 de l'exercice 2 (3 machines) et `--check --diff` (exercice 3, étape 3). Aider en renvoyant à l'indice suivant, pas à la solution.
 
 ## Préparation
 
@@ -99,6 +99,22 @@ aws ec2 describe-tags --region us-east-1 --filters Name=key,Values=Name Name=res
 Puis console AWS : EC2 → Instances, filtre `padel365`, onglet **Balises**.
 
 1. Du bloc `default_tags` du provider (exercice 1, étape 2) : AWS l'applique à **toutes** les ressources créées (clé, volumes, VPC…), pas seulement aux machines.
+
+**Étape 4 : passer à 3 machines, puis revenir à 2**
+
+```bash
+micro formation.tfvars                                     # nb_nodes = 3
+tofu plan -var-file=formation.tfvars -out=plan.tfplan      # Plan: 1 to add, 0 to change, 0 to destroy
+tofu apply plan.tfplan
+micro formation.tfvars                                     # nb_nodes = 2
+tofu plan -var-file=formation.tfvars -out=plan.tfplan      # Plan: 0 to add, 0 to change, 1 to destroy
+tofu apply plan.tfplan
+```
+
+1. `1 to add, 0 to change, 0 to destroy` : seule `aws_instance.node[2]` (`padel365-dev-3`) est ajoutée. La sortie `ips` change aussi (`Changes to Outputs`).
+2. Non : `node[0]` et `node[1]` sont déjà dans l'état et conformes, OpenTofu n'y touche pas. Au retour à 2, il détruit `node[2]`, la dernière.
+
+À faire dire : on ne crée ni ne supprime une machine à la main, on change le code ; le plan montre l'écart avant d'agir.
 
 ### Exercice 3 : écrire le playbook Ansible
 

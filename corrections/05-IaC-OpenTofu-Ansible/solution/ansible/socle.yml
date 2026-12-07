@@ -1,26 +1,26 @@
 - name: Socle des machines Padel365
-  hosts: nodes
-  become: true
+  hosts: nodes                     # le groupe de votre inventaire
+  become: true                     # avec les droits administrateur (sudo)
   vars:
-    admin: lea
+    admin: lea                     # votre prénom
 
   tasks:
     - name: Paquets de base
       ansible.builtin.apt:
         name: [curl, chrony, fail2ban]
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
-        lock_timeout: 300
+        state: present             # présents
+        update_cache: true         # met à jour la liste des paquets…
+        cache_valid_time: 3600     # … si elle a plus d'une heure
+        lock_timeout: 300          # attend 5 min si apt est déjà occupé
 
     - name: Compte administrateur
       ansible.builtin.user:
-        name: "{{ admin }}"
-        groups: sudo
-        append: true
+        name: "{{ admin }}"        # la variable admin
+        groups: sudo               # le groupe des administrateurs Ubuntu
+        append: true               # sans perdre ses autres groupes
         shell: /bin/bash
 
     - name: Clé SSH de l'administrateur
       ansible.posix.authorized_key:
         user: "{{ admin }}"
-        key: "{{ lookup('file', 'cles/' + admin + '.pub') }}"
+        key: "{{ lookup('file', 'cles/' + admin + '.pub') }}"   # lit votre fichier cles/<prenom>.pub
