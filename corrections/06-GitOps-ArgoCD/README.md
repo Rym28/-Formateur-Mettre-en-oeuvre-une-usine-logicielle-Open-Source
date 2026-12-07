@@ -186,7 +186,7 @@ kubectl get deploy -n padel365-dev                                # … il revie
 | `--self-heal` | annule les modifications faites à la main (dérives) |
 | `--auto-prune` | supprime du cluster ce qui a disparu de Git |
 
-1. **Deux** répliques, remises par **Argo CD** : Git dit 2.
+1. **Deux** répliques, remises par **Argo CD** : Git dit 2. La réparation prend jusqu'à une minute (rejeu du 7 décembre 2026 : encore `3/5` après 20 s, `2/2` peu après) : faire relancer la commande, ne pas conclure trop tôt.
 2. Sa modification sera **annulée** en quelques secondes. Il doit passer par un **commit** (relu, tracé), ou suspendre volontairement l'automatisation le temps de l'urgence.
 
 ### Exercice 4 : déployer et revenir en arrière par Git
@@ -225,6 +225,8 @@ argocd app rollback padel365-testeur 1               # question 1 : refusé
 **Repartir de zéro :** `argocd app delete padel365-testeur --yes` puis `kubectl delete pvc --all -n padel365-dev` (le volume d'un StatefulSet n'est jamais supprimé automatiquement).
 
 ## Testé
+
+**Rejoué de bout en bout le 7 décembre 2026, après les modifications** (compte `testeur`, usine réelle, cluster kubeadm 1.30.14, Argo CD 3.6.1 préinstallé par `create-cluster.sh`, fichiers [solution/](solution/) tels quels) : secret `gitlab-registry` ; 7 pods `argocd` ; `argocd login` sur l'INTERNAL-IP de `k8s-control` ; commit `env(testeur)` poussé sur `main` du dépôt gitops ; `repo add` `Successful` ; application `Manual`, `OutOfSync`/`Missing`, 7 objets ; `sync` puis `wait --health` : `Synced`/`Healthy`, 4 pods `Running`, `/api/version` → `"commit":"1.4.0"` ; dérive à 5 répliques : `OutOfSync`, `diff` `< replicas: 5` / `> replicas: 2` ; automatisation : API revenue à `2/2` (encore `3/5` à 20 s), frontend supprimé recréé en moins de 20 s ; commit 1.4.1 : `"commit":"1.4.1"`, historique à 2 entrées ; `git revert` : `"commit":"1.4.0"`, historique à 3 entrées (ID 0, 1, 2) ; `argocd app rollback` refusé (`rollback cannot be initiated when auto-sync is enabled`, code 20) ; nettoyage : application, PVC, dépôt et `envs/testeur` supprimés.
 
 Scénario joué sur Kubernetes 1.30 (Minikube), Argo CD 3.6.1 et son CLI, dépôt privé Gitea : connexion, synchronisation, dérive (5 → 2 répliques), recréation du frontend, passage 1.4.0 → 1.4.1 et `git revert`, refus du `rollback`, suppression (le PVC `data-padel365-db-0` subsiste).
 
