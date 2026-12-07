@@ -20,7 +20,7 @@ Branche `pratique-6.1-depart` : à partir de `main`, remplacer `infra/main.tf`, 
 
 ## Solutions
 
-Dossier [solution](solution/) : un projet **complet et autonome** (fichiers fournis par la branche de départ, plus ceux complétés par le stagiaire). Il se vérifie tel quel : `cd solution/infra && tofu init -backend=false && tofu validate`. Les deux variables ajoutées par le stagiaire sont à la fin de `variables.tf` (`nb_nodes`, `instance_type`).
+Dossier [solution](solution/) : un projet **complet et autonome** (fichiers fournis par la branche de départ, plus ceux complétés par le stagiaire). Il se vérifie tel quel : `cd solution/infra && tofu init -backend=false && tofu validate`. Les fichiers `main.tf`, `variables.tf`, `outputs.tf`, `formation.tfvars` et `socle.yml` sont identiques à ceux de l'annexe de l'énoncé (sauf `admin: lea` au lieu de `<prenom>`) ; les deux variables ajoutées par le stagiaire sont à la fin de `variables.tf`.
 
 ## Corrigé, exercice par exercice
 
