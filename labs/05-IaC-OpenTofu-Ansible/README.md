@@ -90,6 +90,8 @@ aws ec2 describe-tags --region us-east-1 --filters Name=key,Values=Name Name=res
 | `modules/vpc/` | un **module** complet, écrit par l'équipe plateforme : le réseau, le sous-réseau, l'accès Internet et le pare-feu (6 ressources) | non : vous l'**utilisez** |
 | `main.tf`, `outputs.tf` | presque vides | oui : c'est l'essentiel de votre travail |
 
+**Pourquoi plusieurs fichiers ?** OpenTofu lit **tous** les fichiers `.tf` du dossier comme s'il n'y en avait qu'un. Le découpage est une simple **convention**, la même dans toutes les équipes : `versions.tf` règle l'**outil** (le mot « versions » désigne la version d'OpenTofu et celle du provider AWS exigées, pas des versions de variables) ; `variables.tf` liste les **entrées** du projet ; `main.tf` contient les ressources ; `outputs.tf` les sorties. Tout écrire dans un seul fichier donnerait exactement le même résultat.
+
 En équipe, l'état est rangé dans GitLab, partagé et verrouillé (`backend "http"` de `versions.tf`). Pour l'atelier, vous le garderez sur `bootstrap` (exercice 2, étape 1) : chacun a son propre état, sans risque de gêner les autres.
 
 ### 4. Le code fourni dans `ansible/`
@@ -212,7 +214,7 @@ cat modules/vpc/variables.tf modules/vpc/outputs.tf
 <p class="admonition-title"><strong>À vous de répondre</strong></p>
 
 1. Quelles **entrées** le module `vpc` attend-il ? Quelles **sorties** rend-il ?
-2. Quelles variables de `variables.tf` n'ont pas de valeur par défaut ?
+2. Dans l'affichage de `variables.tf` (la première commande `cat`), quels blocs `variable` n'ont **pas** de ligne `default = …` ? Que faudra-t-il faire pour ces variables ?
 3. Que fait le bloc `encryption` de `versions.tf` ? (Lisez le commentaire placé juste au-dessus.)
 
 </div>
