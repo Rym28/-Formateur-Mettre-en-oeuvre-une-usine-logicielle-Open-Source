@@ -22,34 +22,119 @@ Branche `pratique-6.1-depart` : à partir de `main`, remplacer `infra/main.tf`, 
 
 Dossier [solution](solution/). `variables-ajout.tf` se colle à la fin de `variables.tf`.
 
-## Commandes attendues
+## Corrigé, exercice par exercice
 
-| Où | Commandes |
-| :--- | :--- |
-| Ex. 2, étape 2 | `tofu fmt` ; `tofu init` ; `tofu validate` ; `tofu plan -var-file=formation.tfvars -out=plan.tfplan` ; `tofu apply plan.tfplan` ; `tofu output` |
-| Ex. 2, étape 3 | `tofu plan -var-file=formation.tfvars` ; le même avec `-var nb_nodes=3` ; `tofu state list` |
-| Ex. 3, étape 1 | `tofu -chdir=../infra output ips`, puis `micro inventaire` : `[nodes]` et une IP par ligne ; `ansible nodes -m ping` |
-| Ex. 3, étape 2 | `ansible-playbook socle.yml --syntax-check` ; `ansible-playbook socle.yml` |
-| Ex. 3, étape 4 | `ansible-playbook socle.yml --check --diff` ; `ssh -i ~/.ssh/padel365 <prenom>@<IP>` |
-| Ex. 4 | `tofu destroy -var-file=formation.tfvars` ; `tofu state list` |
+Pour chaque étape : les commandes, puis les réponses. Les lignes marquées **(à trouver)** ne sont pas dans l'énoncé : le stagiaire les construit avec les indices. Fichiers complets : [solution/](solution/) (aussi en annexe de l'énoncé).
 
-## Réponses
+### Étape 0 : préparer le terminal
 
-**Ex. 1, étape 1** : entrées `nom`, `cidr`, `cidr_admin` ; sorties `vpc_id`, `subnet_id`, `security_group_id`. Sans défaut : `env`, `cle_ssh_publique`, `cidr_admin`, `passphrase_etat`. `encryption` chiffre l'état.
+```bash
+ssh bootstrap
+git clone "$GITLAB_URL/padel365/padel365.git" ~/padel365
+cd ~/padel365
+git fetch origin
+git switch pratique-6.1-depart
+ls infra ansible
+```
 
-**Ex. 1, étape 6** : valeurs personnelles ou secrètes. L'ordre découle des références, nulle part écrit explicitement.
+### Exercice 1 : écrire l'infrastructure
 
-**Ex. 2, étape 2** : 9 ressources, dont 6 du module. L'IP est attribuée par AWS à la création. `nb_nodes=5` est refusé par la validation, avant tout appel à AWS.
+**Étape 1 : comprendre ce qui est fourni**
 
-**Ex. 2, étape 3** : `default_tags`. Le fichier contient `encrypted_data` et des métadonnées ; l'état peut contenir des secrets.
+```bash
+cd ~/padel365/infra
+cat versions.tf variables.tf main.tf outputs.tf
+cat modules/vpc/variables.tf modules/vpc/outputs.tf
+```
 
-**Ex. 3, étape 3** : voir les valeurs observées ci-dessous ; à la seconde, 0. Le handler ne tourne pas, rien n'ayant changé. Ansible réinstalle `fail2ban` et laisse le reste.
+1. Entrées (blocs `variable` de `modules/vpc/variables.tf`) : `nom`, `cidr`, `cidr_admin`. Sorties (blocs `output` de `modules/vpc/outputs.tf`) : `vpc_id`, `subnet_id`, `security_group_id`.
+2. Sans `default` : `env`, `cle_ssh_publique`, `cidr_admin`, `passphrase_etat`.
+3. `encryption` chiffre l'état avec une clé dérivée de la passphrase (`pbkdf2`, `aes_gcm`).
 
-**Ex. 4** : il ne détruit que ce que son état connaît.
+**Étapes 2 à 6 : écrire le code** : [solution/infra/main.tf](solution/infra/main.tf), [variables-ajout.tf](solution/infra/variables-ajout.tf) (à coller à la fin de `variables.tf`), [outputs.tf](solution/infra/outputs.tf), [formation.tfvars](solution/infra/formation.tfvars). Le squelette `data "aws_ami"` et le bloc `validation` sont donnés dans l'énoncé.
+
+1. `cidr_admin` (l'IP de bootstrap) est personnelle et `passphrase_etat` est secrète : ni l'une ni l'autre ne va dans un fichier versionné ; elles passent par `TF_VAR_…`.
+2. Réseau (module) et clé d'abord, machines ensuite. L'ordre n'est écrit nulle part : OpenTofu le déduit des références (`module.reseau.subnet_id`, `aws_key_pair.formation.key_name`).
+
+### Exercice 2 : planifier et appliquer
+
+**Étape 1 : valeurs personnelles** : commandes données (`ssh-keygen`, `cat`, `curl`, trois `export TF_VAR_…`, `read -s`), puis `backend_override.tf`.
+
+**Étape 2 : de l'initialisation à l'application**
+
+```bash
+tofu fmt                                                   # (à trouver)
+tofu init                                                  # (à trouver)
+tofu validate                                              # (à trouver)
+tofu plan -var-file=formation.tfvars -out=plan.tfplan      # (à trouver)
+tofu apply plan.tfplan                                     # (à trouver)
+tofu output                                                # (à trouver)
+tofu plan -var-file=formation.tfvars -var nb_nodes=5       # question 3
+```
+
+1. `Plan: 9 to add` : 6 lignes `# module.reseau…` (VPC, sous-réseau, passerelle Internet, table de routage, association, groupe de sécurité), plus la clé et les 2 machines.
+2. AWS attribue l'IP publique au démarrage de la machine, donc après l'`apply` : OpenTofu ne peut pas la connaître avant.
+3. Refus : `nb_nodes doit être compris entre 1 et 3.`, au moment du `plan`, avant tout appel à AWS (la validation porte sur les variables).
+
+**Étape 3 : idempotence, étiquettes**
+
+```bash
+tofu plan -var-file=formation.tfvars                       # (à trouver) No changes
+tofu plan -var-file=formation.tfvars -var nb_nodes=3       # (à trouver) Plan: 1 to add
+tofu state list                                            # (à trouver)
+aws ec2 describe-tags --region us-east-1 --filters Name=key,Values=Name Name=resource-type,Values=instance --output table
+aws ec2 describe-tags --region us-east-1 --filters Name=key,Values=centre_cout --output table
+cat terraform.tfstate
+```
+
+1. Du bloc `default_tags` du provider : AWS l'applique à **toutes** les ressources créées (clé, volumes, VPC…), pas seulement aux machines.
+2. Des métadonnées et un champ `encrypted_data` illisible : l'état contient les attributs de chaque ressource, parfois des secrets ; il est donc chiffré et jamais versionné.
+
+### Exercice 3 : écrire le playbook Ansible
+
+**Étape 1 : l'inventaire**
+
+```bash
+cd ~/padel365/ansible
+tofu -chdir=../infra output ips
+micro inventaire                       # [nodes], puis une IP par ligne
+export ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/padel365
+ansible nodes -m ping                  # (à trouver)
+```
+
+**Étapes 2 et 3 : le playbook** : [solution/ansible/socle.yml](solution/ansible/socle.yml), variable `admin` = prénom du stagiaire.
+
+```bash
+cp ~/.ssh/padel365.pub cles/<prenom>.pub
+ansible-playbook socle.yml --syntax-check     # (à trouver)
+ansible-playbook socle.yml                    # (à trouver), deux fois
+```
+
+1. Première application : `changed=5` par machine ; seconde : `changed=0`.
+2. Non : rien n'a changé dans `sshd_config`, donc la tâche ne l'a pas notifié.
+3. Ansible réinstalle `fail2ban` sur cette machine (`changed=1`) et ne touche à rien d'autre.
+
+**Étape 4 : prévoir avant d'agir**
+
+```bash
+ansible-playbook socle.yml --check --diff     # (à trouver) tree « changed », rien d'installé
+ssh -i ~/.ssh/padel365 <prenom>@<IP>          # (à trouver), puis id : groupe sudo
+```
+
+### Exercice 4 : détruire
+
+```bash
+tofu destroy -var-file=formation.tfvars       # (à trouver), répondre yes
+tofu state list                               # vide
+```
+
+1. Il ne détruit que les ressources de **son** état : `bootstrap`, le cluster et l'usine n'y sont pas.
 
 ## Testé
 
-Solution jouée avec OpenTofu et deux Ubuntu 24.04 : `fmt`, `validate`, refus de `nb_nodes=5`, `ping` sur 2 machines, `changed=5` puis `changed=0`, réinstallation de `fail2ban` (`changed=1`), simulation de `tree`, connexion SSH du compte créé (groupe `sudo`). **Rejouée sur AWS Academy le 5 décembre 2026** (compte `adam`) : 9 ressources et 2 sources de données, puis `Destroy complete! Resources: 9 destroyed.` ; étiquette `centre_cout` vérifiée, `changed=5` puis `changed=0`, `--check --diff` annonce `tree` sans l'installer.
+**Rejoué le 7 décembre 2026** (compte `testeur2`, clone réel de `pratique-6.1-depart`, fichiers de [solution/](solution/)) : `validate` OK ; `Plan: 9 to add` dont 6 `module.reseau` ; `nb_nodes=5` refusé avec le message de la validation ; `apply` : 9 ressources, 2 IP ; replan `No changes` ; `nb_nodes=3` : `Plan: 1 to add` ; `centre_cout = CC-1042` sur la clé, les volumes, le VPC, la passerelle ; état chiffré (`encrypted_data`). Ansible : `ping` SUCCESS sur 2 machines ; `changed=5` puis `changed=0` ; `fail2ban` supprimé à la main puis réinstallé (`changed=1`) ; `--check --diff` annonce `tree` sans l'installer ; `ssh` avec le compte créé : `groups=…,27(sudo)`. `Destroy complete! Resources: 9 destroyed.`, état vide, les deux machines `terminated`.
+
+Rejeu précédent : 5 décembre 2026 (compte `adam`), mêmes résultats.
 
 Points relevés lors de ce passage :
 
