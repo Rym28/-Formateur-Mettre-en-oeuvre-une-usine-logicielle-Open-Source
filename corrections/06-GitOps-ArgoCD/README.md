@@ -59,7 +59,7 @@ argocd login $NOEUD:30443 --username admin --insecure   # coller le mot de passe
 
 Attendu : `'admin:login' logged in successfully`.
 
-*Explication :* les quatre commandes de « Avant de commencer » sont celles du script `install-argocd.sh` : Argo CD n'est qu'une application Kubernetes de plus, dans son namespace. Le mot de passe initial est rangé dans le Secret `argocd-initial-admin-secret` ; `argocd admin initial-password` le lit. `--insecure` : le certificat d'Argo CD est auto-signé.
+*Explication :* les quatre commandes de « Avant de commencer » sont celles du script `install-argocd.sh` : Argo CD n'est qu'une application Kubernetes de plus, dans son namespace. Le mot de passe initial est rangé dans le Secret `argocd-initial-admin-secret` ; `argocd admin initial-password` le lit. `--insecure` : le certificat d'Argo CD est auto-signé. Mot de passe oublié ou perdu par un stagiaire : relancer `argocd admin initial-password -n argocd` (le Secret reste tant que personne n'a changé le mot de passe). Si le Secret a disparu (`not found` : mot de passe changé avec `argocd account update-password`), seul celui qui l'a changé le connaît ; sinon, réinstaller Argo CD est le plus simple : `kubectl delete namespace argocd`, puis `cluster-create` sur `bootstrap`.
 
 **Si ça bloque :** `No resources found in argocd namespace` → cluster créé avant l'ajout : `cluster-create` sur `bootstrap` (2 à 3 min). Pods `Unknown` le matin → le cluster redémarre, attendre une minute. `argocd login` muet → prendre une **INTERNAL-IP**, pas l'IP publique.
 
