@@ -157,10 +157,10 @@ git log -1
 
 ### Exercice 4 : Jenkins, GitHub Actions, GitLab CI
 
-Lecture et comparaison, sans commande.
+Lecture et comparaison, sans commande. Repérage attendu : Jenkins se déclenche par le webhook et s'exécute sur l'agent `docker` ; GitHub Actions sur `on: push`, sur une machine `ubuntu-latest` ; GitLab CI à chaque push par défaut, dans le conteneur `maven:3.9-eclipse-temurin-21`. La commande est partout `mvn -B verify` dans `api`.
 
 1. Non : `when { branch 'main' }` n'exécute l'étape que sur `main`. Équivalent GitHub Actions : `if: github.ref == 'refs/heads/main'` sur le job ou l'étape, ou un filtre `on: push: branches: [main]`.
-2. GitLab CI : intégré au dépôt (pas de serveur à maintenir, résultats affichés dans la Merge Request, runners partagés). Jenkins : outil déjà en place, très extensible (plugins), indépendant de la forge Git, pipelines existants à ne pas réécrire.
+2. Pour GitLab CI : rien à installer ni à maintenir à côté de GitLab, résultats des tests affichés directement dans la Merge Request, un seul outil pour le code et le pipeline. Pour garder Jenkins : il est déjà en place et l'équipe le connaît, les pipelines existants n'ont pas à être réécrits, il est très extensible (plugins) et ne dépend pas de la forge Git.
 
 Le `Jenkinsfile` de `main` est le pipeline complet (Qualité, Quality Gate, Scan, SBOM et signature, Déployer) : il sert aux Ateliers 06 et 07. Ses étapes `Publier` et suivantes ne s'exécutent que sur `main`.
 
