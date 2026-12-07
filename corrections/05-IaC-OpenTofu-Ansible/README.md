@@ -159,6 +159,8 @@ tofu state list                               # vide
 
 **Rejoué le 7 décembre 2026, après allègement** (fichiers de [solution/](solution/), sans boucle ni handler) : `validate` OK ; `apply` : 9 ressources, 2 IP ; replan `No changes`. Ansible : `ping` SUCCESS ; `changed=3` (paquets, compte, clé) puis `changed=0` ; `--check --diff` annonce `tree` (`changed=1`) sans l'installer ; `ssh` avec le compte `lea` : `groups=…,27(sudo)`. `Destroy complete! Resources: 9 destroyed.`
 
+**Rejoué le 7 décembre 2026, fichiers de l'annexe** (identiques à [solution/](solution/)) : `tofu fmt -check` OK, `validate` OK, `--syntax-check` OK ; `apply` à 2 machines ; `nb_nodes = 3` : `Plan: 1 to add, 0 to change, 0 to destroy` (seule `node[2]`, `padel365-dev-3`), `apply` : 1 added, 3 IP ; retour à 2 : `Plan: 0 to add, 0 to change, 1 to destroy`, `apply` : 1 destroyed ; `Destroy complete! Resources: 9 destroyed.`
+
 Rejeu complet précédent (même jour, compte `testeur2`, version avec durcissement SSH) : `Plan: 9 to add` dont 6 `module.reseau` ; `nb_nodes=5` refusé ; `centre_cout = CC-1042` sur la clé, les volumes, le VPC, la passerelle ; état chiffré (`encrypted_data`) ; état vide après destroy, machines `terminated`.
 
 Rejeu précédent : 5 décembre 2026 (compte `adam`), mêmes résultats.
