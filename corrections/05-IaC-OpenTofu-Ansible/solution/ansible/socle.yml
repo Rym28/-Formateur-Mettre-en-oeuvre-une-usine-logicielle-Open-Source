@@ -24,20 +24,3 @@
       ansible.posix.authorized_key:
         user: "{{ admin }}"
         key: "{{ lookup('file', 'cles/' + admin + '.pub') }}"
-
-    - name: SSH durci
-      ansible.builtin.lineinfile:
-        path: /etc/ssh/sshd_config
-        regexp: "{{ item.regexp }}"
-        line: "{{ item.line }}"
-        validate: sshd -t -f %s
-      loop:
-        - { regexp: '^#?PasswordAuthentication', line: 'PasswordAuthentication no' }
-        - { regexp: '^#?PermitRootLogin', line: 'PermitRootLogin no' }
-      notify: Redémarrer SSH
-
-  handlers:
-    - name: Redémarrer SSH
-      ansible.builtin.service:
-        name: ssh
-        state: restarted
