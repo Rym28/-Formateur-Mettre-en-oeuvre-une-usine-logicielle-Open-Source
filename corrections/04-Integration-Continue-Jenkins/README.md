@@ -151,9 +151,9 @@ docker pull $REGISTRE/padel365/padel365/api:ci-<prenom>-<8 premiers caractères 
 git log -1
 ```
 
-1. Le tag contient les 8 premiers caractères du commit (`ci-<prenom>-<commit>`) : `git show <commit>` retrouve le code exact.
-2. Non : le `Jenkinsfile` ne contient que l'identifiant `registry`. Le mot de passe est stocké, chiffré, dans les credentials Jenkins ; `withCredentials` l'injecte le temps de l'étape et Jenkins le masque dans le journal.
-3. Le JAR de l'API (`padel365-api.jar`) : il permet de récupérer le binaire exact produit par ce build.
+1. Les 8 caractères à la fin du tag (`ci-<prenom>-29ea1604`) sont les 8 premiers de l'identifiant du commit (`commit 29ea1604…`). L'image est donc reliée à un commit précis : en cas de problème, `git show 29ea1604` (ou la page du commit dans GitLab) montre le code exact qui l'a produite.
+2. Non : on ne voit que le nom `registry` (`credentialsId: 'registry'`). Le vrai mot de passe (le jeton du compte `jenkins-registre`) est rangé, chiffré, dans les credentials Jenkins ; `withCredentials` le prête le temps de l'étape et Jenkins le remplace par `****` dans le journal.
+3. `padel365-api.jar`, le JAR de l'API : le fichier exact produit par ce build, téléchargeable depuis Jenkins (pour un test, une analyse ou un déploiement hors conteneur), sans avoir à le reconstruire.
 
 ### Exercice 4 : Jenkins, GitHub Actions, GitLab CI
 
