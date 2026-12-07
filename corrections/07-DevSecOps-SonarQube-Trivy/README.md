@@ -71,6 +71,8 @@ docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cac
 
 *Explication :* Maven compile, lance les 13 tests (couverture JaCoCo), puis envoie le code et le rapport de tests à SonarQube ; `qualitygate.wait=true` fait attendre le verdict. Un Quality Gate refusé fait échouer la commande.
 
+**Si ça bloque :** `401` / `Not authorized` → jeton faux ou expiré. `429 Too Many Requests` → Maven Central limite la salle : patienter, passer à l'exercice 2 et revenir. `docker: permission denied` → rouvrir `ssh bootstrap`.
+
 **Étape 2 : lire le rapport** (navigateur, projet `padel365-<prenom>`)
 
 1. Selon l'analyse du jour ; le 5 décembre 2026 : Quality Gate **Passed**, couverture **54,1 %**.
@@ -80,6 +82,8 @@ docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cac
 **Étape 3 : ajouter l'analyse au pipeline** : le stagiaire colle les étapes `Qualité` et `Quality Gate` (données) juste après `Tests`, puis `grep -n "stage(" Jenkinsfile`.
 
 4. **Pourquoi avant la construction des images ?** Si le code est refusé, inutile de construire et publier une image : on arrête au plus tôt (*shift-left*), on gagne du temps et rien de mauvais n'atteint le registre. C'est `waitForQualityGate abortPipeline: true` qui arrête tout.
+
+**Si ça bloque :** l'ordre affiché par `grep -n "stage("` n'est pas `Tests`, `Qualité`, `Quality Gate`, `Images` → les blocs ont été collés au mauvais endroit, ou une accolade `}` a été perdue au collage : rouvrir `micro Jenkinsfile`. Dans Jenkins, `No plugin found for prefix 'sonar'` → ancienne version de l'énoncé (`mvn -B sonar:sonar`) : utiliser le nom complet du plugin.
 
 ### Exercice 2 : Trivy
 
@@ -113,6 +117,8 @@ echo $?                                                                      # 0
 
 *Explication :* « corriger un défaut identifié » = lire le rapport (bibliothèque, version installée, version corrigée), monter la version, reconstruire, **re-scanner pour prouver**. D'autres failles hors `commons-text` → publiées depuis la préparation : décider ensemble (monter la version, ou exception documentée dans `.trivyignore`).
 
+**Si ça bloque :** le second scan renvoie encore `1` sur `commons-text` → l'image n'a pas été reconstruite (`docker build` oublié) ou le `sed` n'a rien changé (`grep -n -A1 commons-text api/pom.xml`).
+
 **Étape 3 : ajouter le scan au pipeline** : le stagiaire colle l'étape `Scan` (donnée) entre `Images` et `Publier`, vérifie l'ordre, puis lit `git show origin/main:Jenkinsfile`.
 
 4. **Pourquoi avant la publication ?** Une image vulnérable ne doit **jamais** atteindre le registre : une fois publiée, n'importe qui (Argo CD, un collègue) peut la déployer.
@@ -144,6 +150,8 @@ cosign attest --yes --key cosign.key --signing-config sans-journal.json --type c
 ```
 
 *Explication :* on signe une **empreinte** (`sha256:…`, le contenu exact), jamais un tag (une étiquette que l'on peut déplacer). `attest` attache le SBOM à l'image, signé lui aussi.
+
+**Si ça bloque :** `blob unknown to registry` au `docker push` → `bootstrap` installé avant le 5 décembre 2026 : `echo BUILDX_NO_DEFAULT_ATTESTATIONS=1 | sudo tee -a /etc/environment`, puis rouvrir `ssh bootstrap`. `REF` vide ou faux → recopier l'empreinte de la **dernière** ligne de `docker push`, sans le tag. Cosign redemande un mot de passe → `export COSIGN_PASSWORD` oublié.
 
 **Étape 3 : vérifier** (commandes à construire)
 
