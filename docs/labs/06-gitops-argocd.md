@@ -41,7 +41,8 @@ Vous -> git push -> dépôt gitops  <- Argo CD (dans le cluster) compare et appl
 <div class="admonition tip" markdown>
 <p class="admonition-title"><strong>Mode d'emploi</strong></p>
 
-* Remplacez `<prenom>` par votre prénom en minuscules, sans accent, et, **dans les fichiers YAML**, `<registre>` par l'adresse affichée par `echo $REGISTRE` et l'URL du dépôt par celle qu'affiche `echo $GITLAB_URL/padel365/gitops.git` (un fichier YAML ne remplace pas les variables).
+* Remplacez `<prenom>` par votre prénom en minuscules, sans accent.
+* **Dans les fichiers YAML**, écrivez les adresses **en toutes lettres** : un fichier YAML ne comprend pas `$REGISTRE` ni `$GITLAB_URL`. L'exercice 2 montre comment les afficher pour les recopier.
 * **C'est vous qui écrivez.** Un tableau vous dit ce qu'il faut obtenir ; les encadrés **« Indice »** vous aident par paliers. Cherchez d'abord. Une commande déjà vue n'est plus donnée : retrouvez-la dans le cours ou avec `--help`.
 * Répondez aux encadrés rouges avant d'ouvrir les encadrés « Résultat attendu ».
 * Dans `micro` : `Ctrl+S` pour enregistrer, `Ctrl+Q` pour quitter.
@@ -232,10 +233,19 @@ argocd admin initial-password -n argocd
 
 </div>
 
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>Quel nœud choisir pour <code>NOEUD</code> ?</strong></p>
+
+`NOEUD` est l'adresse d'un des **trois nœuds de votre cluster** (`k8s-control`, `k8s-worker-1`, `k8s-worker-2`), où Argo CD a été installé. Prenez **n'importe lequel** : le Service `argocd-server` est de type `NodePort`, donc Argo CD répond sur le port `30443` de **chaque** nœud, même si ses pods tournent sur un autre. Kubernetes fait suivre la demande au bon pod.
+
+Prenez bien l'adresse de la colonne **INTERNAL-IP** (elle commence par `172.31.` ou `10.`) : `bootstrap` est dans le même réseau AWS que le cluster et la joint directement. L'IP publique (colonne absente ici, visible dans la console AWS) ne sert qu'au navigateur.
+
+</div>
+
 **Terminal `bootstrap`**
 
 ```bash
-# Range l'adresse interne d'un nœud dans NOEUD : remplacez 10.0.1.23 par une INTERNAL-IP affichée
+# Range l'adresse d'un nœud du cluster dans NOEUD : remplacez 10.0.1.23 par une INTERNAL-IP affichée (n'importe lequel des 3)
 NOEUD=10.0.1.23
 # Connexion (--insecure : le certificat d'Argo CD est auto-signé) ; au mot de passe, collez celui copié
 argocd login $NOEUD:30443 --username admin --insecure
@@ -273,6 +283,33 @@ La variable `NOEUD` disparaît avec le terminal : refaites `NOEUD=…` avec la m
 
 ### Étape 1 : Décrire votre environnement
 
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>Pourquoi un dossier <code>envs/</code> et un fichier <code>values.yaml</code> ?</strong></p>
+
+Le dépôt GitOps contient deux choses bien séparées :
+
+```text
+gitops/
+├── charts/padel365/          LE CHART : comment déployer Padel365 (templates des Deployments, Services…)
+│                             le même pour tout le monde ; on ne le modifie pas
+└── envs/                     LES ENVIRONNEMENTS : ce qui change d'un déploiement à l'autre
+    ├── lea/values.yaml       l'environnement de Léa
+    ├── hugo/values.yaml      celui de Hugo
+    └── <prenom>/values.yaml  le vôtre, que vous allez créer
+```
+
+* **Le chart** est le *modèle* (vu à l'Atelier 03) : il décrit **comment** déployer Padel365. Il est écrit une fois.
+* **Le `values.yaml` d'un environnement** donne **les réglages propres à ce déploiement** : quelle version d'image (le *tag*), combien de répliques, quel port… Il est court : on n'y écrit que ce qui change.
+* Argo CD **assemble les deux** : le chart, plus votre `values.yaml`, donnent les objets Kubernetes de **votre** Padel365. C'est l'équivalent de `helm install … -f values.yaml` de l'Atelier 03, mais fait par Argo CD à partir de Git.
+
+**Pourquoi un dossier par stagiaire ?** Dans une entreprise, on aurait `envs/dev`, `envs/recette`, `envs/prod` : un dossier par environnement. Ici, chacun a le sien (`envs/<prenom>`) : tout le monde travaille dans le même dépôt sans toucher aux réglages des autres.
+
+**Pourquoi c'est important pour la suite ?** Ce fichier devient **la commande de déploiement** : à l'exercice 4, pour déployer la version 1.4.1, vous changerez simplement le tag dans `envs/<prenom>/values.yaml` et vous pousserez. Argo CD fera le reste.
+
+`mkdir -p envs/<prenom>` crée votre dossier ; `micro envs/<prenom>/values.yaml` crée le fichier (vide) et l'ouvre pour que vous y écriviez vos réglages.
+
+</div>
+
 **À faire :** clonez le dépôt GitOps et déclarez votre identité Git (inutile si elle l'est déjà).
 
 **Terminal `bootstrap`**
@@ -292,13 +329,43 @@ mkdir -p envs/<prenom>
 micro envs/<prenom>/values.yaml
 ```
 
-**À faire :** écrivez les valeurs de votre environnement :
+**À faire :** affichez l'adresse du registre de l'usine : vous allez la recopier dans le fichier.
+
+**Terminal `bootstrap`**
+
+```bash
+# L'adresse du registre de l'usine, enregistrée à l'Atelier 00
+echo $REGISTRE
+```
+
+Résultat attendu : une adresse comme `registry.3-228-190-10.sslip.io`. Copiez-la : dans le fichier YAML, il faut l'écrire **en toutes lettres** (un fichier YAML ne remplace pas `$REGISTRE` par sa valeur).
+
+**À faire :** écrivez les valeurs de votre environnement. Dans le tableau, l'adresse du registre est celle de l'usine actuelle : si votre `echo $REGISTRE` affiche autre chose, utilisez la vôtre.
 
 | Réglage | Valeur |
 | :--- | :--- |
 | Secret d'accès au registre | `gitlab-registry` |
-| API | 2 répliques, image `<registre>/padel365/padel365/api`, tag `1.4.0` |
-| Frontend | image `<registre>/padel365/padel365/web`, tag `1.4.0`, Service `NodePort` sur `30365` |
+| API | 2 répliques, image `registry.3-228-190-10.sslip.io/padel365/padel365/api`, tag `1.4.0` |
+| Frontend | image `registry.3-228-190-10.sslip.io/padel365/padel365/web`, tag `1.4.0`, Service `NodePort` sur `30365` |
+
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>« Secret d'accès au registre » : de quoi s'agit-il ?</strong></p>
+
+Les images de Padel365 sont dans le **registre de l'usine**, qui est **privé** : pour télécharger une image, il faut un identifiant et un mot de passe, comme vous avec `docker login`.
+
+Mais ici, ce n'est pas vous qui téléchargez l'image : ce sont les **nœuds du cluster**, au moment de démarrer les pods. Il faut donc leur donner ces identifiants. On les range dans un **Secret** Kubernetes, et on indique dans le chart le nom de ce Secret.
+
+1. **Le Secret existe déjà** : vous l'avez créé à l'étape 0, avec votre identifiant GitLab et votre jeton. Son nom est `gitlab-registry` (`kubectl create secret docker-registry gitlab-registry …`).
+2. **Dans votre `values.yaml`**, la clé `imagePullSecrets` (en anglais : « secrets pour tirer les images ») donne simplement **le nom** de ce Secret. Le chart le recopie dans chaque pod.
+
+```yaml
+imagePullSecrets:          # les Secrets à utiliser pour télécharger les images
+  - name: gitlab-registry  # le nom du Secret créé à l'étape 0 (une liste : d'où le tiret)
+```
+
+Le mot de passe n'apparaît donc **jamais** dans Git : seul le **nom** du Secret y est écrit. Sans cette ligne, les pods restent en `ImagePullBackOff` : le registre refuse de donner l'image.
+
+</div>
 
 <details class="tip" markdown>
 <summary><strong>Indice : où trouver le nom des clés ?</strong></summary>
@@ -312,7 +379,7 @@ micro envs/<prenom>/values.yaml
 
 ```yaml
 imagePullSecrets:
-  - name: ???
+  - name: ???            # le nom du Secret créé à l'étape 0
 api:
   replicas: ???
   image:
@@ -394,7 +461,7 @@ micro ~/application.yaml
 | Type d'objet | `Application`, API `argoproj.io/v1alpha1` |
 | Nom et namespace | `padel365-<prenom>`, dans `argocd` |
 | Projet | `default` |
-| Source | le dépôt GitOps, branche `main`, dossier du chart |
+| Source | le dépôt GitOps (adresse affichée par `echo $GITLAB_URL/padel365/gitops.git`, par exemple `https://gitlab.3-228-190-10.sslip.io/padel365/gitops.git`), branche `main`, dossier du chart |
 | Valeurs | votre fichier, par un chemin **relatif au chart** |
 | Destination | le cluster où tourne Argo CD, namespace `padel365-dev` |
 

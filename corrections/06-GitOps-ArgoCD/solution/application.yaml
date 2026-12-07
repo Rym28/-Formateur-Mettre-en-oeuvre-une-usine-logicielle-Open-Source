@@ -1,19 +1,19 @@
-# ~/application.yaml : <GITLAB_URL> = adresse affichée par « echo $GITLAB_URL »
-# (usine actuelle : https://gitlab.3-228-190-10.sslip.io), <prenom> = prénom du stagiaire (ici lea)
+# ~/application.yaml du stagiaire « testeur » (usine actuelle)
+# Pour un autre stagiaire : remplacer testeur par son prénom (2 endroits).
 apiVersion: argoproj.io/v1alpha1
-kind: Application
+kind: Application                    # le type ajouté par la CRD d'Argo CD
 metadata:
-  name: padel365-lea
-  namespace: argocd
+  name: padel365-testeur             # nom de l'application : padel365-<prenom>
+  namespace: argocd                  # la fiche est rangée chez Argo CD
 spec:
   project: default
-  source:
-    repoURL: <GITLAB_URL>/padel365/gitops.git
-    targetRevision: main
-    path: charts/padel365
+  source:                            # OÙ LIRE
+    repoURL: https://gitlab.3-228-190-10.sslip.io/padel365/gitops.git   # echo $GITLAB_URL/padel365/gitops.git
+    targetRevision: main             # la branche suivie
+    path: charts/padel365            # le dossier du chart dans le dépôt
     helm:
       valueFiles:
-        - ../../envs/lea/values.yaml
-  destination:
-    server: https://kubernetes.default.svc
-    namespace: padel365-dev
+        - ../../envs/testeur/values.yaml   # relatif au chart : charts/padel365 -> remonter de 2 -> envs/testeur
+  destination:                       # OÙ APPLIQUER
+    server: https://kubernetes.default.svc   # le cluster où tourne Argo CD
+    namespace: padel365-dev          # là où les pods de Padel365 tournent
