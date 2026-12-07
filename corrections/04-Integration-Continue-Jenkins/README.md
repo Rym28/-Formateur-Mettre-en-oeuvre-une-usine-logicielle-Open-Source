@@ -159,8 +159,9 @@ git log -1
 
 Lecture et comparaison, sans commande. Repérage attendu : Jenkins se déclenche par le webhook et s'exécute sur l'agent `docker` ; GitHub Actions sur `on: push`, sur une machine `ubuntu-latest` ; GitLab CI à chaque push par défaut, dans le conteneur `maven:3.9-eclipse-temurin-21`. La commande est partout `mvn -B verify` dans `api`.
 
-1. Non : `when { branch 'main' }` n'exécute l'étape que sur `main`. Équivalent GitHub Actions : `if: github.ref == 'refs/heads/main'` sur le job ou l'étape, ou un filtre `on: push: branches: [main]`.
-2. Pour GitLab CI : rien à installer ni à maintenir à côté de GitLab, résultats des tests affichés directement dans la Merge Request, un seul outil pour le code et le pipeline. Pour garder Jenkins : il est déjà en place et l'équipe le connaît, les pipelines existants n'ont pas à être réécrits, il est très extensible (plugins) et ne dépend pas de la forge Git.
+1. Jenkins : un **agent** (`agent { label 'docker' }`) ; GitHub Actions et GitLab CI : un **runner** (`runs-on`, ou un conteneur `image:` pour GitLab CI).
+2. GitHub Actions : un fichier `.yml` dans `.github/workflows/` (ici `ci.yml`) ; GitLab CI : `.gitlab-ci.yml`, à la racine du dépôt.
+3. Jenkins : les **credentials** Jenkins (`withCredentials`) ; GitHub Actions : les **secrets** du dépôt (`secrets.NOM`) ; GitLab CI : les **variables CI/CD masquées** du projet. Dans les trois cas, jamais dans le fichier du pipeline.
 
 Le `Jenkinsfile` de `main` est le pipeline complet (Qualité, Quality Gate, Scan, SBOM et signature, Déployer) : il sert aux Ateliers 06 et 07. Ses étapes `Publier` et suivantes ne s'exécutent que sur `main`.
 
