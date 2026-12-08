@@ -140,6 +140,13 @@ spec:
 ```
 
 1. **Sans l'étiquette `release`** : Prometheus l'ignorerait, car la pile ne retient que les `ServiceMonitor` portant `release: kube-prometheus-stack` (`serviceMonitorSelector`). **Aucune erreur** : `kubectl apply` réussit, mais la cible n'apparaît jamais dans `/targets`. C'est le piège le plus fréquent.
+
+    La preuve, à montrer au groupe (vérifié sur le cluster le 8 décembre 2026) :
+
+    ```bash
+    kubectl -n monitoring get prometheus kube-prometheus-stack-prometheus -o jsonpath='{.spec.serviceMonitorSelector}'
+    # {"matchLabels":{"release":"kube-prometheus-stack"}}
+    ```
 2. **Pourquoi à côté de l'application ?** La collecte voyage avec l'application : elle est créée dans chaque environnement, relue en Merge Request, et l'équipe n'a pas besoin des droits sur la configuration de Prometheus. L'opérateur Prometheus lit ces objets et met à jour Prometheus tout seul.
 
 **Étape 4 : vérifier la cible** : `http://<IP publique de k8s-control>:30090/targets`, groupe `serviceMonitor/padel365-dev/padel365-api/0`, **`1 / 1 up`**, en moins d'une minute.
