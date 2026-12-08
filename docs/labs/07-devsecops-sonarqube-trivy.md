@@ -156,49 +156,81 @@ export SONAR_TOKEN
 
 #### 1.3 Lancer l'analyse
 
-**Pourquoi un conteneur ?** L'analyse a besoin de Java et de Maven (l'outil qui compile l'API, vu à l'Atelier 04). Ils ne sont pas installés sur `bootstrap` : on **emprunte** un conteneur Maven officiel, qui travaille sur votre dossier `api/`, puis disparaît. Rien à installer.
+**L'idée, sans jargon.** Pour être analysé, le code de l'API doit d'abord être **compilé** (transformé en programme) et **testé**. Cela demande deux outils de développeur, **Java** et **Maven**, qui ne sont pas installés sur `bootstrap`. Plutôt que de les installer, on **emprunte une boîte toute prête** (un conteneur Docker) qui les contient :
+
+1. Docker démarre la boîte, avec Java et Maven dedans.
+2. On lui **prête votre dossier `api/`**, et on lui donne l'adresse de SonarQube et votre jeton.
+3. Dans la boîte, Maven **compile** l'API, lance ses **tests**, puis **envoie** le tout à SonarQube.
+4. SonarQube rend son **verdict** (le Quality Gate). La boîte **disparaît** : rien ne reste installé.
+
+C'est exactement ce que fera Jenkins à chaque push, à l'étape 3.
+
+**À faire :** copiez la commande ci-dessous dans le terminal, après avoir remplacé `<prenom>` par votre prénom (**2 fois**, sur la dernière ligne). Rien d'autre à modifier.
 
 **Terminal `bootstrap`**
 
 ```bash
-# Compile, teste (couverture JaCoCo), envoie l'analyse et attend le verdict : une seule commande, sur 4 lignes
+# Une seule commande, écrite sur 4 lignes : copiez les 4 lignes d'un coup
 docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cache:/root/.m2 -w /src \
   maven:3.9-eclipse-temurin-21 \
   mvn -B -q verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
   -Dsonar.projectKey=padel365-<prenom> -Dsonar.projectName=padel365-<prenom> -Dsonar.qualitygate.wait=true
 ```
 
-Ne recopiez que `<prenom>` (deux fois). La commande se lit en trois parties :
+Les 4 lignes correspondent aux 4 temps ci-dessus :
 
-**Ligne 1 : lancer un conteneur et lui donner ce qu'il faut**
-
-| Morceau | Ce qu'il fait |
+| Ligne | En clair |
 | :--- | :--- |
-| `docker run --rm` | lance un conteneur, et le supprime (`--rm`) dès qu'il a fini |
-| `-e SONAR_HOST_URL -e SONAR_TOKEN` | transmet au conteneur l'adresse de SonarQube et votre jeton (les variables de 1.2) |
-| `-v "$PWD/api:/src"` | partage votre dossier `api/` avec le conteneur, qui le voit sous le nom `/src` |
-| `-v maven-cache:/root/.m2` | garde les bibliothèques téléchargées par Maven dans un volume : la deuxième analyse est bien plus rapide |
-| `-w /src` | le conteneur travaille dans `/src`, c'est-à-dire votre dossier `api/` |
-| `\` en fin de ligne | la commande continue à la ligne suivante |
+| 1. `docker run … -w /src` | **démarre la boîte** (`--rm` : elle sera supprimée à la fin), lui **donne** l'adresse de SonarQube et votre jeton (`-e`), et lui **prête votre dossier `api/`** (`-v "$PWD/api:/src"`). `maven-cache` garde ce que Maven télécharge : la 2ᵉ fois, c'est plus rapide |
+| 2. `maven:3.9-eclipse-temurin-21` | **le nom de la boîte** : Maven 3.9 avec Java 21, l'image officielle |
+| 3. `mvn … verify …:sonar` | **le travail** : `verify` compile et lance les tests ; `…:sonar` envoie le résultat à SonarQube |
+| 4. `-Dsonar.…` | **les réglages** : le nom de **votre** projet dans SonarQube (`padel365-<prenom>`, pour ne pas mélanger avec vos collègues), et `qualitygate.wait=true` : attendre le verdict |
 
-**Ligne 2 : quelle image**
+<div class="admonition abstract" markdown>
+<p class="admonition-title"><strong>En résumé</strong></p>
 
-| Morceau | Ce qu'il fait |
-| :--- | :--- |
-| `maven:3.9-eclipse-temurin-21` | l'image officielle Maven 3.9, avec Java 21 : la même que dans le `Dockerfile` de l'API |
+* Cette commande **emprunte une boîte** (un conteneur) qui contient Java et Maven, pour ne rien installer sur `bootstrap`.
+* Dans la boîte, quatre temps : **compiler** l'API, lancer ses **tests**, **envoyer** le résultat à SonarQube, **attendre le verdict** (le Quality Gate).
+* Vous ne modifiez que `<prenom>` : c'est le nom de **votre** projet dans SonarQube.
+* Vous n'avez pas à retenir la commande : dans l'usine, c'est **Jenkins** qui la lance à chaque push (étape 3).
 
-**Lignes 3 et 4 : ce que Maven exécute dans le conteneur**
+</div>
 
-| Morceau | Ce qu'il fait |
-| :--- | :--- |
-| `mvn -B -q` | lance Maven, sans questions (`-B`) et en n'affichant que l'essentiel (`-q`) |
-| `verify` | compile l'API et lance ses **tests** ; JaCoCo mesure au passage la **couverture** (le pourcentage de code exécuté par les tests) |
-| `org.sonarsource…:sonar` | envoie le code et le rapport de tests à SonarQube, pour analyse |
-| `-Dsonar.projectKey=padel365-<prenom>` | le **nom unique** de votre projet dans SonarQube : chacun le sien |
-| `-Dsonar.projectName=…` | le nom affiché dans l'interface (le même) |
-| `-Dsonar.qualitygate.wait=true` | attend le **verdict** du Quality Gate ; s'il est refusé, la commande **échoue**, comme le ferait le pipeline |
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>« Attendre le verdict » : qu'est-ce que cela veut dire ?</strong></p>
 
-Résultat attendu : en une à deux minutes, quelques lignes d'avertissement (`WARNING`, sans importance), puis la commande rend la main **sans ligne `ERROR`**. Le verdict se lit dans SonarQube, à l'étape 2.
+Quand SonarQube reçoit le code, il ne répond pas tout de suite : il l'**analyse** pendant quelques secondes, puis le **juge**.
+
+* **Le juge, c'est le Quality Gate** (« porte de qualité ») : une liste de conditions, par exemple « aucun nouveau bug », « aucune faille de sécurité », « le code nouveau est assez couvert par des tests ». Qui fait quoi, voir le tableau ci-dessous.
+* **Le verdict** est l'une de deux réponses : **Passed** (toutes les règles sont respectées : le code peut continuer) ou **Failed** (au moins une règle est violée : le code est refusé).
+* **Attendre le verdict** (`-Dsonar.qualitygate.wait=true`) : la commande ne rend la main **qu'une fois le verdict connu**. S'il est **Failed**, la commande **échoue**.
+
+Pourquoi c'est important : dans le pipeline, une commande qui échoue **arrête tout**. Un code refusé par SonarQube n'est donc jamais construit en image, ni publié, ni déployé. Sans cette attente, la commande réussirait dès l'envoi, même avec un code refusé : le contrôle ne servirait à rien.
+
+**Qui fait quoi ?** SonarQube **n'exécute aucun test** : il lit, il mesure, il juge.
+
+| Qui | Fait quoi | Dans Padel365 |
+| :--- | :--- | :--- |
+| **Les développeurs** | **écrivent** le code et les **tests** (des petits programmes qui vérifient que le code donne le bon résultat) | 13 tests, dans `api/src/test` |
+| **Maven** (dans la boîte) | **exécute** les tests (`verify`) ; un outil, JaCoCo, mesure au passage la **couverture** : la part du code réellement exercée par les tests | « 13 tests, tous passés ; couverture 54 % » |
+| **SonarQube** | **lit** le code pour y chercher des défauts (bugs, failles, code confus), à l'aide de **milliers de règles** fournies avec l'outil ; **reprend** la couverture mesurée par Maven | « 0 bug, 0 faille » |
+| **L'équipe** (responsable qualité, tech lead) | **choisit les conditions** du Quality Gate dans SonarQube : quels seuils sont acceptables | Padel365 utilise le Quality Gate par défaut, *Sonar way* |
+
+Vous verrez le verdict de votre projet à l'étape 2.
+
+</div>
+
+**Résultat attendu :** la commande travaille une à deux minutes (Maven télécharge ce qu'il lui faut la première fois). Elle affiche quelques lignes `WARNING`, sans importance, puis vous rend la main **sans ligne `ERROR`** : c'est réussi. Le verdict se lit dans SonarQube, à l'étape 2.
+
+<details class="tip" markdown>
+<summary><strong>Indice : la commande échoue</strong></summary>
+
+* `401` ou `Not authorized` : le jeton est faux ou absent. Refaites `read -s SONAR_TOKEN` puis `export SONAR_TOKEN` (étape 1.2), avec le jeton copié.
+* `429 Too Many Requests` : trop de téléchargements en même temps dans la salle ; attendez quelques minutes et relancez. Passez à l'exercice 2 en attendant.
+* `no such file or directory` ou rien n'est analysé : vous n'êtes pas dans le dossier du dépôt ; faites `cd ~/padel365`, puis relancez.
+* `permission denied … docker.sock` : fermez le terminal et rouvrez `ssh bootstrap`.
+
+</details>
 
 ### Étape 2 : Lire le rapport
 
@@ -209,9 +241,25 @@ Résultat attendu : en une à deux minutes, quelques lignes d'avertissement (`WA
 
 1. Le Quality Gate est-il passé ? Quelle est la couverture de tests ?
 2. Combien de problèmes l'onglet **Issues** affiche-t-il ? S'il y en a, choisissez-en un : dans quel fichier, à quelle ligne, et pourquoi est-ce un problème ? S'il n'y en a aucun, le Quality Gate garantit-il pour autant que l'application est sûre ?
-3. SonarQube a-t-il signalé la dépendance vulnérable ? Pourquoi ?
+3. La branche de départ contient une bibliothèque **volontairement vulnérable**, `commons-text` en version `1.9`. SonarQube l'a-t-il signalée ? Pourquoi ?
 
 </div>
+
+<details class="tip" markdown>
+<summary><strong>Indice : où est déclarée cette bibliothèque ?</strong></summary>
+
+Les bibliothèques de l'API sont listées dans `api/pom.xml`. Pour voir celle-ci et sa version :
+
+**Terminal `bootstrap`**
+
+```bash
+# Affiche la ligne commons-text et la ligne suivante (sa version)
+grep -n -A1 "commons-text" api/pom.xml
+```
+
+Résultat attendu : `68:      <artifactId>commons-text</artifactId>` puis `69-      <version>1.9</version>`. Cherchez ensuite `commons-text` dans SonarQube : le trouvez-vous parmi les problèmes signalés ?
+
+</details>
 
 <details class="example" markdown>
 <summary><strong>Résultat attendu</strong></summary>
@@ -219,14 +267,6 @@ Résultat attendu : en une à deux minutes, quelques lignes d'avertissement (`WA
 ![Projet padel365-adam dans SonarQube, onglet Overall Code : Quality Gate Passed, aucun problème ouvert, couverture 54,1 %](img/atelier07-sonarqube-projet.png)
 
 Les chiffres varient selon la version du code et des règles : seul compte le verdict du Quality Gate.
-
-</details>
-
-<details class="tip" markdown>
-<summary><strong>Indice : l'analyse échoue</strong></summary>
-
-* `401` / `Not authorized` : jeton erroné ou expiré.
-* `429 Too Many Requests` : Maven Central limite le réseau ; patientez quelques minutes et relancez. Passez à l'exercice 2 en attendant.
 
 </details>
 

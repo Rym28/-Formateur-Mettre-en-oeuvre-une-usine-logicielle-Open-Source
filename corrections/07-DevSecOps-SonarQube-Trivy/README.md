@@ -76,8 +76,18 @@ docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cac
 **Étape 2 : lire le rapport** (navigateur, projet `padel365-<prenom>`)
 
 1. Selon l'analyse du jour ; le 5 décembre 2026 : Quality Gate **Passed**, couverture **54,1 %**.
+
+    *À expliquer si un stagiaire s'étonne de « Passed » avec 54 % :* le Quality Gate *Sonar way* (le seul de l'usine, celui par défaut) a 4 conditions, **toutes sur le code nouveau** : 0 nouveau problème, couverture du code nouveau ≥ 80 %, duplication du code nouveau ≤ 3 %, 100 % des points sensibles de sécurité revus. Lors de la **première** analyse d'un projet, il n'y a pas encore de « code nouveau » (tout est la référence de départ) : les conditions ne s'appliquent à rien, le verdict est **Passed**. Elles jugeront chaque modification suivante. C'est voulu : on n'exige pas de reprendre tout l'ancien code, on exige que le nouveau soit propre (« Clean as You Code »).
 2. Le 5 décembre 2026 : **aucun** problème ouvert (Security, Reliability, Maintainability à 0, note A). Réponse attendue : non, un Quality Gate vert ne garantit pas que l'application est sûre ; SonarQube juge le code écrit par l'équipe, pas les bibliothèques ni l'image (rôle de Trivy, exercice 2). Si des problèmes apparaissent (nouvelles règles), faire lire fichier, ligne et explication de la règle.
-3. Non : SonarQube Community analyse **le code**, pas les failles connues des dépendances (`commons-text` 1.9 n'est pas signalée).
+3. **Non.** La bibliothèque est déclarée dans **`api/pom.xml`**, lignes 67 à 69 de la branche `pratique-8.1-depart` :
+
+    ```bash
+    grep -n -A1 "commons-text" api/pom.xml
+    # 68:      <artifactId>commons-text</artifactId>
+    # 69-      <version>1.9</version>
+    ```
+
+    *Explication :* l'usine utilise **SonarQube Community Build** (version 26.10, gratuite et open source). Elle analyse **le code écrit par l'équipe** (bugs, failles dans notre code, code confus), mais **pas les failles connues des bibliothèques** utilisées : cette fonction (*SCA*, analyse des dépendances) est réservée aux éditions payantes. D'où Trivy à l'exercice 2, qui trouve CVE-2022-42889 dans `commons-text` 1.9. Autres limites de la Community, utiles à citer : une seule branche analysée (pas d'analyse des branches ni des Merge Requests), pas de rapports de conformité (OWASP, PCI).
 
 **Étape 3 : ajouter l'analyse au pipeline** : le stagiaire colle les étapes `Qualité` et `Quality Gate` (données) juste après `Tests`, puis `grep -n "stage(" Jenkinsfile`.
 
