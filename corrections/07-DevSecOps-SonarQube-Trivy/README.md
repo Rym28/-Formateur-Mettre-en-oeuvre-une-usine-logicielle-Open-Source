@@ -36,7 +36,7 @@ Si l'analyse Maven traîne, passer à l'exercice 2 et lire SonarQube ensuite.
     </dependency>
 ```
 
-2. SonarQube : créer un jeton d'analyse global (*Global Analysis Token*) pour la session, avec le droit de créer des projets.
+2. SonarQube : chaque stagiaire crée **son** jeton (*Global Analysis Token*) depuis son compte (énoncé, exercice 1, étape 1.1). Vérifier la veille que le groupe `sonar-users` a les droits *Execute Analysis* et *Create Projects* (Administration → Security → Global Permissions).
 3. **La veille, rescanner `main`** : les bases de vulnérabilités changent chaque jour. Le 2 décembre 2026, `main` (Spring Boot 4.0.10, Nginx 1.31) était à 0 HIGH/CRITICAL corrigeable. Auparavant, Spring Boot 4.0.1 en comptait 55 et l'image web 105 : le pipeline ne pouvait pas passer.
 4. Maven Central limite les requêtes par adresse IP (429 observés) : prévoir un cache ou un miroir pour toute la salle.
 
