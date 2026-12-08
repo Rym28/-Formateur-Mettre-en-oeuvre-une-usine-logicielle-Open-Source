@@ -136,6 +136,24 @@ echo $?                                                                      # 0
 
 Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)`.
 
+**Étape 4 : lancer le pipeline et le regarder travailler** (commandes données)
+
+```bash
+git switch -c feature/ci-secu-testeur
+git add Jenkinsfile api/pom.xml
+git commit -m "ci(testeur): étapes Qualité, Quality Gate et Scan"
+git push -u origin feature/ci-secu-testeur
+```
+
+Puis Jenkins → job `padel365` → branche `feature/ci-secu-testeur` → build **#1** vert, bloc « SonarQube Quality Gate : Padel365 API **Passed** ». *Console Output* : `(Qualité)` `ANALYSIS SUCCESSFUL`, `(Quality Gate)` `Quality gate is 'OK'`, `(Scan)` 0 faille sur `api` et `web`, `Publier` et `Déployer` sautés (normal sur une branche `feature/`), `Finished: SUCCESS`.
+
+6. **Jenkins**, déclenché par le **push** : GitLab prévient Jenkins (webhook), qui lit le `Jenkinsfile` de la branche et exécute les étapes écrites par le stagiaire. C'est tout l'intérêt : plus personne n'a à penser à lancer les contrôles.
+7. À l'étape **`Scan`** : Trivy trouve CVE-2022-42889 et renvoie `1`, l'étape est **rouge**, le build **FAILURE**, et `Publier` n'est jamais atteinte. (Vérifié le 5 décembre 2026 sur `feature/ci-secu-adam`.)
+
+*À dire :* le projet SonarQube du pipeline s'appelle `padel365-api` (clé écrite dans `pom.xml`) ; celui de l'exercice 1 s'appelait `padel365-<prenom>` (clé passée à la main). Ce sont deux projets différents dans SonarQube.
+
+**Si ça bloque :** la branche n'apparaît pas dans Jenkins → son nom ne commence pas par `feature/ci-` ; ou attendre une minute et rafraîchir. `No plugin found for prefix 'sonar'` → ancienne version de l'énoncé : remplacer par `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`. Build rouge à `Scan` → `commons-text` encore en 1.9 dans le commit poussé (`git show HEAD:api/pom.xml`).
+
 ### Exercice 3 : SBOM et Cosign
 
 **Étape 1 : générer le SBOM** (commandes données et expliquées dans l'énoncé)
@@ -185,6 +203,8 @@ cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF        # par l'e
 **Étape 4 : nettoyer** : `rm -f cosign.key cosign.pub sbom.cdx.json sans-journal.json` puis `unset SONAR_TOKEN COSIGN_PASSWORD`. La clé privée ne reste jamais sur une machine partagée ; dans l'usine, elle est dans les credentials Jenkins (`cosign-key`, `cosign-pass`).
 
 ## Testé
+
+**Pipeline de l'étape 4, rejoué le 8 décembre 2026** (compte `testeur`, branche `pratique-8.1-depart` réelle, blocs de l'énoncé insérés tels quels, `commons-text` en 1.10.0, commandes de l'étape 4) : push de `feature/ci-secu-testeur` ; build **#1 SUCCESS** en 1 min 43 s : `Qualité` (`ANALYSIS SUCCESSFUL`), `Quality Gate` (`Quality gate is 'OK'`), `Images`, `Scan` (0 vulnérabilité, images `api` et `web`), `Publier` et `Déployer (GitOps)` sautés ; page de la branche : « SonarQube Quality Gate : Padel365 API Passed ». Branche supprimée après le test.
 
 **Rejoué sur l'usine réelle le 7 décembre 2026, après allègement** (compte `testeur2`, branche `pratique-8.1-depart` réelle, blocs copiés tels quels depuis l'énoncé) : `Jenkinsfile` de départ = `Build`, `Tests`, `Images`, `Publier`, `Déployer (GitOps)` ; analyse Maven + SonarQube en 67 s, Quality Gate `OK`, couverture 54,1 %, 0 bug, 0 vulnérabilité ; Trivy : CVE-2022-42889 seule (code 1), corrigée en 1.10.0 (code 0) ; ordre après insertion : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)` (numéros de ligne identiques à l'énoncé) ; SBOM 169 composants, `commons-text 1.10.0` ; signature et attestation (code 0), vérification par empreinte (code 0), tag remplacé refusé (`no signatures found`, code 10).
 
