@@ -10,7 +10,7 @@
 | 7 min | Avant de commencer (lecture) et exercice 1 : vérifier Argo CD, se connecter |
 | 18 min | Exercice 2 : dépôt, application, première synchronisation |
 | 10 min | Exercice 3 : dérive et réparation |
-| 15 min | Exercice 4 : déploiement et retour arrière |
+| (15 min) | Pour aller plus loin, facultatif : déploiement et retour arrière par Git |
 
 ## Préparation
 
@@ -189,7 +189,7 @@ kubectl get deploy -n padel365-dev                                # … il revie
 1. **Deux** répliques, remises par **Argo CD** : Git dit 2. La réparation prend jusqu'à une minute (rejeu du 7 décembre 2026 : encore `3/5` après 20 s, `2/2` peu après) : faire relancer la commande, ne pas conclure trop tôt.
 2. Sa modification sera **annulée** en quelques secondes. Il doit passer par un **commit** (relu, tracé), ou suspendre volontairement l'automatisation le temps de l'urgence.
 
-### Exercice 4 : déployer et revenir en arrière par Git
+### Pour aller plus loin (facultatif) : déployer et revenir en arrière par Git
 
 **Étape 1 : déployer la 1.4.1** (commandes à trouver)
 
