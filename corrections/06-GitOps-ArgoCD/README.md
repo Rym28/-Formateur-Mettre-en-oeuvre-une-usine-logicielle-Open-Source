@@ -234,6 +234,22 @@ argocd app rollback padel365-testeur 1               # question 1 : refusé
 
 ## Testé
 
+**Rejoué de bout en bout le 8 décembre 2026, version actuelle de l'énoncé** (compte `testeur` ; blocs de commandes extraits de l'énoncé tels quels, seuls substitués : prénom, identifiant, jeton, adresse du nœud ; `values.yaml` et `application.yaml` = fichiers de [solution/](solution/) ; commandes « à trouver » = celles de ce corrigé) :
+
+| Partie | Résultat |
+| :--- | :--- |
+| Avant de commencer | `kubectl get crd` : `applications`, `applicationsets`, `appprojects.argoproj.io` |
+| Étape 0 | namespace et secret créés, dépôt cloné, `git switch main`, `main` affiché |
+| Ex. 1 | 7 pods `argocd` `Running`, `argocd-server` `NodePort 443:30443`, `argocd login` réussi |
+| Ex. 2, étapes 1-2 | `envs/testeur` poussé sur `main` (`git push origin main`), `repo add` → `Successful` |
+| Ex. 2, étape 3 | `OutOfSync` / `Missing` (vide les premières secondes) |
+| Ex. 2, étape 4 | `Synced` / `Healthy`, 4 pods, `"commit":"1.4.0"` |
+| Ex. 3 | dérive `< replicas: 5` / `> replicas: 2` ; réparation : `2/2`, site recréé en 20 s |
+| Pour aller plus loin | `"commit":"1.4.1"`, puis `git revert` → `"commit":"1.4.0"` ; `rollback` refusé ; historique ID 0, 1, 2 |
+| Repartez de zéro | Application, namespace, dépôt déclaré supprimés ; copie neuve, `envs/testeur` retiré de `main` ; plus rien à la vérification |
+
+**En résumé :** l'énoncé actuel fonctionne tel quel, de l'étape 0 à la remise à zéro.
+
 **Rejoué de bout en bout le 7 décembre 2026, après les modifications** (compte `testeur`, usine réelle, cluster kubeadm 1.30.14, Argo CD 3.6.1 préinstallé par `create-cluster.sh`, fichiers [solution/](solution/) tels quels) : secret `gitlab-registry` ; 7 pods `argocd` ; `argocd login` sur l'INTERNAL-IP de `k8s-control` ; commit `env(testeur)` poussé sur `main` du dépôt gitops ; `repo add` `Successful` ; application `Manual`, `OutOfSync`/`Missing`, 7 objets ; `sync` puis `wait --health` : `Synced`/`Healthy`, 4 pods `Running`, `/api/version` → `"commit":"1.4.0"` ; dérive à 5 répliques : `OutOfSync`, `diff` `< replicas: 5` / `> replicas: 2` ; automatisation : API revenue à `2/2` (encore `3/5` à 20 s), frontend supprimé recréé en moins de 20 s ; commit 1.4.1 : `"commit":"1.4.1"`, historique à 2 entrées ; `git revert` : `"commit":"1.4.0"`, historique à 3 entrées (ID 0, 1, 2) ; `argocd app rollback` refusé (`rollback cannot be initiated when auto-sync is enabled`, code 20) ; nettoyage : application, PVC, dépôt et `envs/testeur` supprimés.
 
 Scénario joué sur Kubernetes 1.30 (Minikube), Argo CD 3.6.1 et son CLI, dépôt privé Gitea : connexion, synchronisation, dérive (5 → 2 répliques), recréation du frontend, passage 1.4.0 → 1.4.1 et `git revert`, refus du `rollback`, suppression (le PVC `data-padel365-db-0` subsiste).
