@@ -168,7 +168,7 @@ cosign attest --yes --key cosign.key --signing-config sans-journal.json --type c
 
 **Si ça bloque :** `blob unknown to registry` au `docker push` → `bootstrap` installé avant le 5 décembre 2026 : `echo BUILDX_NO_DEFAULT_ATTESTATIONS=1 | sudo tee -a /etc/environment`, puis rouvrir `ssh bootstrap`. `REF` vide ou faux → recopier l'empreinte de la **dernière** ligne de `docker push`, sans le tag. Cosign redemande un mot de passe → `export COSIGN_PASSWORD` oublié.
 
-**Étape 3 : vérifier** (commandes à construire)
+**Étape 3 : vérifier** (commandes données et expliquées dans l'énoncé)
 
 ```bash
 cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF       # signature valide, code 0

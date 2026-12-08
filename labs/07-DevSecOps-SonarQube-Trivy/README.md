@@ -597,10 +597,24 @@ echo $REF
 
 **À faire :** créez votre paire de clés, puis signez l'image et attachez-lui son SBOM.
 
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>Le mot de passe Cosign : où le trouver ?</strong></p>
+
+**Nulle part : c'est vous qui l'inventez**, maintenant. Personne ne vous le donne.
+
+* Cosign va créer **votre** paire de clés. La clé **privée** (`cosign.key`) est celle qui signe : si quelqu'un la volait, il pourrait signer des images à votre place. Cosign la range donc **chiffrée**, protégée par un mot de passe.
+* Ce mot de passe, vous le choisissez : par exemple `Padel365-<prenom>!`. Tapez-le après `read -s COSIGN_PASSWORD`, puis `Entrée` (rien ne s'affiche, c'est voulu).
+* `export COSIGN_PASSWORD` le met à disposition de Cosign : `generate-key-pair` l'utilise pour **chiffrer** la clé, puis `sign` et `attest` l'utilisent pour la **déchiffrer** au moment de signer. Cosign ne vous le redemandera donc pas.
+* **Retenez-le** jusqu'à la fin de l'atelier : si vous ouvrez un nouveau terminal, refaites `read -s COSIGN_PASSWORD` et `export COSIGN_PASSWORD` avec **le même** mot de passe. Oublié ? Supprimez `cosign.key` et `cosign.pub`, et recommencez ce bloc avec un nouveau mot de passe.
+
+Dans l'usine, c'est pareil, en automatique : la clé et son mot de passe sont rangés dans les **credentials de Jenkins** (`cosign-key` et `cosign-pass`), et le pipeline les utilise sans que personne ne les voie.
+
+</div>
+
 **Terminal `bootstrap`**
 
 ```bash
-# Range le mot de passe de la clé dans COSIGN_PASSWORD : tapez-le, puis Entrée (rien ne s'affiche)
+# Choisissez VOUS-MÊME un mot de passe pour votre clé (ex. Padel365-<prenom>!), écrivez-le, puis Entrée (rien ne s'affiche) ; retenez-le
 read -s COSIGN_PASSWORD
 # Le rend visible pour cosign, qui ne le redemandera pas
 export COSIGN_PASSWORD
@@ -632,23 +646,46 @@ Votre empreinte `sha256:…` est différente. Gardez `$REF` : c'est elle que vou
 
 ### Étape 3 : Vérifier
 
-**À faire :** vérifiez la signature de `$REF` avec la clé **publique**. Comme il n'y a pas de journal public, ajoutez `--insecure-ignore-tlog=true`.
+**À faire :** vérifiez la signature de votre image, avec la clé **publique**.
 
-<details class="tip" markdown>
-<summary><strong>Indice : la commande</strong></summary>
+**Terminal `bootstrap`**
 
-`cosign verify --help`. La clé passe par `--key`.
+```bash
+# Vérifie la signature de l'image désignée par son empreinte ($REF), avec la clé publique
+cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF
+# Code retour : 0 = signature valide
+echo $?
+```
 
-</details>
+| Morceau | Ce qu'il fait |
+| :--- | :--- |
+| `cosign verify` | vérifie qu'une image porte une signature valide |
+| `--key cosign.pub` | avec la clé **publique** : elle ne sait que vérifier, tout le monde peut l'avoir |
+| `--insecure-ignore-tlog=true` | ne pas chercher la signature dans le journal public de Sigstore : nous ne l'y avons pas mise (`sans-journal.json`). Le mot *insecure* fait peur, mais c'est normal ici |
+| `$REF` | l'image désignée par son **empreinte** (`…@sha256:…`), celle que vous avez signée |
 
-**À faire :** jouez l'attaquant : remplacez l'image derrière **le même tag** par une image différente, publiez-la, puis vérifiez **par le tag** et **par l'empreinte d'origine**.
+Résultat attendu : `The following checks were performed on each of these signatures`, suivi des détails de la signature, puis `0`.
 
-<details class="tip" markdown>
-<summary><strong>Indice : fabriquer une image différente</strong></summary>
+**À faire :** jouez l'attaquant. Fabriquez une **autre** image, publiez-la **sous le même tag** que la vôtre, puis vérifiez à nouveau : une fois par le **tag**, une fois par l'**empreinte d'origine**.
 
-`docker build --label attaque=oui` suffit : une étiquette change l'empreinte.
+**Terminal `bootstrap`**
 
-</details>
+```bash
+# L'attaquant fabrique une image différente : une simple étiquette suffit à changer l'empreinte
+docker build --label attaque=oui -t $IMAGE api/
+# … et la publie sous le MÊME tag, à la place de la vôtre
+docker push $IMAGE
+# Vérification par le TAG ($IMAGE se termine par :secu-<prenom>)
+cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE
+# Code retour : 10 = pas de signature valide
+echo $?
+# Vérification par l'EMPREINTE d'origine ($REF)
+cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF
+# Code retour : 0 = l'image d'origine est toujours signée et intacte
+echo $?
+```
+
+**Ce qui se passe :** un **tag** (`secu-<prenom>`) n'est qu'une étiquette : l'attaquant l'a décollée de votre image pour la recoller sur la sienne. L'**empreinte** (`sha256:…`), elle, est calculée sur le contenu : elle désigne toujours votre image, et rien d'autre.
 
 <div class="admonition question" markdown>
 <p class="admonition-title"><strong>À vous de répondre</strong></p>
