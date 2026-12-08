@@ -115,11 +115,12 @@ echo $?                                                  # 1
 2. Installée **1.9** ; corrigée en **1.10.0** (colonne *Fixed Version*).
 3. Jenkins **arrêterait le pipeline** : code retour 1 = étape en échec, l'image n'est jamais publiée.
 
-**Étape 2 : corriger** (commandes données)
+**Étape 2 : corriger** (modification à la main avec `micro`, puis commandes données)
 
 ```bash
-sed -i 's#<version>1.9</version>#<version>1.10.0</version>#' api/pom.xml   # monte commons-text
+micro api/pom.xml                                                           # Ctrl+F commons-text ; 1.9 -> 1.10.0 ; Ctrl+S, Ctrl+Q
 grep -n -A1 "commons-text" api/pom.xml                                      # vérifie : 1.10.0
+git diff api/pom.xml                                                        # une ligne - (1.9), une ligne + (1.10.0)
 docker build -t $IMAGE api/                                                 # reconstruit sous le même nom
 trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $IMAGE
 echo $?                                                                      # 0
@@ -127,7 +128,7 @@ echo $?                                                                      # 0
 
 *Explication :* « corriger un défaut identifié » = lire le rapport (bibliothèque, version installée, version corrigée), monter la version, reconstruire, **re-scanner pour prouver**. D'autres failles hors `commons-text` → publiées depuis la préparation : décider ensemble (monter la version, ou exception documentée dans `.trivyignore`).
 
-**Si ça bloque :** le second scan renvoie encore `1` sur `commons-text` → l'image n'a pas été reconstruite (`docker build` oublié) ou le `sed` n'a rien changé (`grep -n -A1 commons-text api/pom.xml`).
+**Si ça bloque :** le second scan renvoie encore `1` sur `commons-text` → l'image n'a pas été reconstruite (`docker build` oublié) ou la version n'a pas été enregistrée dans `micro` (`grep -n -A1 commons-text api/pom.xml`, `git diff api/pom.xml`).
 
 **Étape 3 : ajouter le scan au pipeline** : le stagiaire colle l'étape `Scan` (donnée) entre `Images` et `Publier`, vérifie l'ordre, puis lit `git show origin/main:Jenkinsfile`.
 

@@ -377,20 +377,78 @@ Dans le terminal, le rapport complet et le code retour :
 
 ![Terminal bootstrap : trivy image trouve CVE-2022-42889, CRITICAL, commons-text 1.9 corrigée en 1.10.0 ; echo $? affiche 1](img/atelier07-scan-avant.png)
 
+**Lire ce résultat, de haut en bas.** Les lignes `...` remplacent des messages techniques de Trivy, sans importance (téléchargement de sa base de failles, détection du système).
+
+**1. Le résumé (`Report Summary`) : qu'est-ce qui a été scanné ?** Trivy a regardé deux choses dans l'image :
+
+| Target (cible) | Type | Ce que c'est | Failles |
+| :--- | :--- | :--- | :--- |
+| `…/api:secu-<prenom> (alpine 3.24.4)` | `alpine` | le **système** de l'image : une petite distribution Linux, Alpine, et ses paquets | `0` |
+| `app/app.jar` | `jar` | le **programme de l'API**, avec toutes les bibliothèques Java qu'il embarque | `1` |
+
+Le problème n'est donc pas dans le système, mais dans une **bibliothèque Java** de l'API.
+
+**2. Le compteur : `Total: 1 (HIGH: 0, CRITICAL: 1)`.** Une seule faille, de niveau **critique**, aucune de niveau élevé. Seuls ces deux niveaux sont comptés : c'est ce que demandait `--severity HIGH,CRITICAL`.
+
+**3. Le détail : une ligne par faille.**
+
+| Colonne | Valeur | Ce qu'elle veut dire |
+| :--- | :--- | :--- |
+| `Library` | `org.apache.commons:commons-text (app.jar)` | la bibliothèque en cause, `commons-text`, et l'endroit où elle a été trouvée : dans `app.jar` |
+| `Vulnerability` | `CVE-2022-42889` | le **numéro mondial** de la faille : on peut le chercher sur Internet pour tout savoir d'elle |
+| `Severity` | `CRITICAL` | la **gravité** : critique, le niveau le plus haut (note 9,8 sur 10) |
+| `Status` | `fixed` | un **correctif existe** : on peut corriger (c'est pour cela que `--ignore-unfixed` l'a gardée) |
+| `Installed Version` | `1.9` | la version **présente** dans l'image : la mauvaise |
+| `Fixed Version` | `1.10.0` | la **première version corrigée** : celle à installer à l'étape 2 |
+| `Title` | `variable interpolation RCE` | le résumé de la faille. *RCE* (*Remote Code Execution*) : un attaquant pourrait faire **exécuter ses propres commandes** au serveur, à distance. C'est le pire cas |
+
+**4. Le code retour : `echo $?` affiche `1`.** Trivy a trouvé une faille, et `--exit-code 1` lui fait répondre « échec ». Dans un pipeline, l'étape serait rouge : l'image ne serait **jamais publiée**.
+
+**En une phrase :** l'image contient une bibliothèque Java, `commons-text` en version 1.9, touchée par une faille critique ; il faut passer en 1.10.0, et tant que ce n'est pas fait, le pipeline refuse d'aller plus loin.
+
 </details>
 
 ### Étape 2 : Corriger
 
-La correction revient à l'équipe de développement : passer `commons-text` de la version `1.9` à la version `1.10.0`, celle que donne la colonne *Fixed Version* du rapport. Elle est fournie, en une commande.
+Corriger, c'est passer `commons-text` de la version `1.9` à la version `1.10.0`, celle que donne la colonne *Fixed Version* du rapport. La version est écrite dans `api/pom.xml`, la liste des bibliothèques de l'API : il suffit d'y changer **un nombre**.
+
+**À faire :** ouvrez le fichier, trouvez `commons-text`, et changez sa version.
 
 **Terminal `bootstrap`**
 
 ```bash
-# Monte commons-text en 1.10.0 dans le fichier des dépendances de l'API
-sed -i 's#<version>1.9</version>#<version>1.10.0</version>#' api/pom.xml
-# Vérifie : la ligne sous commons-text doit indiquer 1.10.0
-grep -n -A1 "commons-text" api/pom.xml
+# Ouvre la liste des bibliothèques de l'API
+micro api/pom.xml
 ```
+
+Dans `micro` :
+
+1. `Ctrl+F`, tapez `commons-text`, puis `Entrée` : le curseur se place sur la bonne bibliothèque.
+2. La ligne juste en dessous indique `<version>1.9</version>` : remplacez `1.9` par `1.10.0`.
+3. `Ctrl+S` pour enregistrer, `Ctrl+Q` pour quitter.
+
+Le bloc doit maintenant ressembler à ceci :
+
+```xml
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-text</artifactId>
+      <version>1.10.0</version>
+    </dependency>
+```
+
+**À faire :** vérifiez votre modification, puis comparez-la à la version de Git.
+
+**Terminal `bootstrap`**
+
+```bash
+# Affiche la ligne commons-text et la suivante : elle doit indiquer 1.10.0
+grep -n -A1 "commons-text" api/pom.xml
+# Montre ce qui a changé depuis le dernier commit : une ligne retirée (-), une ajoutée (+)
+git diff api/pom.xml
+```
+
+Résultat attendu de `git diff` : `-      <version>1.9</version>` en rouge, `+      <version>1.10.0</version>` en vert. Rien d'autre ne doit avoir changé.
 
 **À faire :** reconstruisez l'image avec la bibliothèque corrigée, puis relancez le même scan : il doit maintenant renvoyer `0`.
 
