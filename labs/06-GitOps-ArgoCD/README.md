@@ -15,7 +15,7 @@
 * **Fournis par le formateur :** votre identifiant GitLab.
 * **Créé à l'Atelier 00 :** votre jeton d'accès GitLab (exercice 1, étape 4).
 * Les adresses de l'usine (`$GITLAB_URL`, `$REGISTRE`) ont été enregistrées à l'[Atelier 00](../00-Installation-Cluster-CloudShell/README.md) ; si `echo $GITLAB_URL` n'affiche rien, fermez puis rouvrez le terminal `bootstrap`.
-* **Dépôt de départ :** `gitops`, branche `main`. Il contient le chart (`charts/padel365`) et **un dossier par stagiaire** (`envs/<prenom>`) : vous ne modifiez que le vôtre.
+* **Branche de départ :** `main`, dans le dépôt **`padel365/gitops`** (et non `padel365/padel365` comme dans les autres ateliers). Il n'y a pas de branche `pratique-…` : c'est la branche `main` elle-même qu'Argo CD lit, et sur laquelle vous poussez. Le dépôt contient le chart (`charts/padel365`) et **un dossier par stagiaire** (`envs/<prenom>`) : vous ne modifiez que le vôtre.
 
 </div>
 
@@ -219,6 +219,31 @@ kubectl create secret docker-registry gitlab-registry -n padel365-dev \
   --docker-server=$REGISTRE --docker-username=<votre identifiant GitLab> --docker-password="$JETON"
 ```
 
+**À faire :** récupérez le dépôt GitOps et placez-vous sur sa branche de départ, `main`.
+
+**Terminal `bootstrap`**
+
+```bash
+# Revient dans le dossier personnel
+cd ~
+# Clone le dépôt GitOps (si Git répond « already exists », il est déjà cloné : passez à la ligne suivante)
+git clone "$GITLAB_URL/padel365/gitops.git"
+# Entre dans le dépôt
+cd ~/gitops
+# Récupère les branches à jour depuis GitLab
+git fetch origin
+# Se place sur la branche de départ, main (Git peut répondre « Already on 'main' » : c'est bon)
+git switch main
+# Met votre copie à jour avec la branche main de GitLab
+git pull origin main
+# Vérifie la branche : doit afficher main
+git branch --show-current
+# Liste le contenu du dépôt : charts (le chart) et envs (les dossiers des stagiaires)
+ls
+```
+
+Git ne demande plus rien si vous avez enregistré vos identifiants (Atelier 01, étape 1) ; sinon, saisissez votre identifiant GitLab, puis votre **jeton** comme mot de passe.
+
 ---
 
 ## Exercice 1 : Se connecter à Argo CD
@@ -362,17 +387,17 @@ gitops/
 
 </div>
 
-**À faire :** clonez le dépôt GitOps et déclarez votre identité Git (inutile si elle l'est déjà).
+**À faire :** placez-vous dans le dépôt GitOps récupéré à l'étape 0, sur la branche `main`, puis créez votre dossier.
 
 **Terminal `bootstrap`**
 
 ```bash
-# Revient dans le dossier personnel
-cd ~
-# Clone le dépôt GitOps (identifiant et jeton GitLab)
-git clone "$GITLAB_URL/padel365/gitops.git"
-# Entre dans le dépôt
-cd gitops
+# Entre dans le dépôt GitOps (récupéré à l'étape 0)
+cd ~/gitops
+# Se place sur la branche main
+git switch main
+# Vérifie la branche : doit afficher main
+git branch --show-current
 # Vérifie votre identité Git ; si rien ne s'affiche, reprenez l'étape 1 de l'Atelier 01
 git config user.name
 # Crée votre dossier
@@ -447,19 +472,35 @@ web:
 
 </details>
 
-**À faire :** publiez votre environnement dans Git.
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>Sur quelle branche travaillez-vous ?</strong></p>
+
+| | Branche | Pourquoi |
+| :--- | :--- | :--- |
+| **sur `bootstrap`** (votre copie) | `main` : `git switch main` vous y place, `git branch --show-current` le vérifie | pas besoin d'en créer une autre |
+| **sur GitLab** (où vous poussez) | `main` du dépôt `padel365/gitops` : `git push origin main` l'écrit en toutes lettres (`origin` = le dépôt sur GitLab) | c'est la branche qu'Argo CD lit (`targetRevision: main`, exercice 2, étape 3) |
+
+Contrairement aux Ateliers 01 et 04, on ne crée **pas** de branche `feature/…` ni de Merge Request : chacun n'écrit que dans **son** dossier `envs/<prenom>`, donc personne ne touche aux fichiers des autres. Le formateur a autorisé les stagiaires à pousser directement sur `main` de **ce** dépôt uniquement. Comme tout le monde pousse sur la même branche, on récupère d'abord les commits des collègues (`git pull --rebase`) avant de publier.
+
+**En résumé :** vous travaillez sur `main`, et vous poussez sur `main` du dépôt `gitops` ; votre dossier `envs/<prenom>` vous évite les conflits.
+
+</div>
+
+**À faire :** publiez votre environnement dans Git, sur la branche `main`.
 
 **Terminal `bootstrap`**
 
 ```bash
 # Prépare uniquement votre dossier
 git add envs/<prenom>
-# Crée le commit
+# Crée le commit, sur votre branche locale main
 git commit -m "env(<prenom>): padel365 1.4.0"
-# Intègre les commits de vos collègues avant de pousser
-git pull --rebase
-# Publie
-git push
+# Vérifie que vous êtes bien sur main avant de publier
+git branch --show-current
+# Intègre les commits de vos collègues, depuis la branche main de GitLab (origin)
+git pull --rebase origin main
+# Publie votre branche main vers la branche main du dépôt gitops, sur GitLab
+git push origin main
 ```
 
 <details class="example" markdown>
@@ -735,6 +776,8 @@ L'âge du Deployment `padel365-web` (15 s) montre qu'il vient d'être recréé p
 
 </details>
 
+Pour recommencer l'atelier depuis le début, suivez l'encadré « 🔄 Repartez de zéro » de l'étape 0.
+
 ---
 
 ## Pour aller plus loin (facultatif) : déployer et revenir en arrière par Git
@@ -811,8 +854,6 @@ Le retour arrière est un **nouveau** déploiement (ID 2) : l'historique garde l
 
 </details>
 
-
-Pour recommencer l'atelier depuis le début, suivez l'encadré « 🔄 Repartez de zéro » de l'étape 0.
 
 ---
 
