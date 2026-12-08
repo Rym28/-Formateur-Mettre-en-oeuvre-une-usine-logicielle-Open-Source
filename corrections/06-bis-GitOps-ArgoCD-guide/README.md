@@ -1,0 +1,40 @@
+# Corrigé formateur — Atelier 06 bis : GitOps avec Argo CD, version guidée
+
+> Confidentiel. Chapitre 7 du programme MG7080, objectif 6. Durée : 40 min. Variante **guidée** de l'atelier 06 : mêmes objectifs que les mises en situation du programme (connecter Argo CD au dépôt, déclencher une synchronisation, observer la réconciliation), mais **tout est donné** : les deux fichiers YAML sont écrits par une commande (`cat > … <<EOF`), qui remplace d'elle-même `$REGISTRE`, `$GITLAB_URL` et `$PRENOM`. Aucune partie facultative.
+
+## Quand choisir 06 bis plutôt que 06
+
+| Groupe | Atelier |
+| :--- | :--- |
+| non-développeurs, groupe en retard, ou peu de temps | **06 bis** : on lance et on observe |
+| groupe à l'aise, temps disponible | **06** : le stagiaire écrit `values.yaml` et `application.yaml` à partir d'un tableau |
+
+**En résumé :** 06 bis garde les trois notions du programme et enlève l'écriture des fichiers.
+
+## Déroulé minuté
+
+| Durée | Séquence |
+| :--- | :--- |
+| 10 min | Étape 0 : prénom, namespace, secret, dépôt GitOps sur `main`, connexion `argocd` |
+| 10 min | Exercice 1 : fichier de valeurs écrit et poussé, `argocd repo add` |
+| 10 min | Exercice 2 : Application, `OutOfSync`, `sync`, `Synced`/`Healthy` |
+| 10 min | Exercice 3 : dérive, réparation automatique, nettoyage |
+
+## Réponses
+
+1. Dans `envs/<prenom>/values.yaml`, sur la branche **`main`** du dépôt `padel365/gitops`, sur GitLab.
+2. **Argo CD** : c'est lui qui lit le dépôt (avec les identifiants donnés par `argocd repo add`) ; personne ne pousse vers le cluster.
+3. **Non** : l'Application était `OutOfSync` / `Missing`. La synchronisation est manuelle au départ : Argo CD voit l'écart mais attend l'ordre `argocd app sync`.
+4. **Ni l'un ni l'autre** : c'est Argo CD qui a appliqué le chart, à partir de Git. Le stagiaire n'a écrit que dans Git.
+5. **Deux** : Argo CD les a remises, d'après Git (`replicas: 2`), grâce à `--self-heal`. Compter jusqu'à une minute.
+6. Sa modification sera **annulée** en quelques secondes. Il doit passer par un **commit** dans `envs/<prenom>/values.yaml` (relu, tracé), ou suspendre volontairement l'automatisation.
+
+## Points de vigilance
+
+* Les variables `PRENOM`, `NOEUD` et `JETON` disparaissent avec le terminal : les redonner (encadré « Nouveau terminal ? »).
+* `cat > … <<EOF` : le stagiaire doit copier **tout le bloc**, jusqu'à la ligne `EOF` comprise, sinon le terminal attend la suite (`>`). `Ctrl+C` pour annuler et recommencer.
+* `git commit` répond `nothing to commit` si le même fichier existait déjà (stagiaire qui recommence sans avoir nettoyé) : sans conséquence, la suite fonctionne.
+
+## Testé
+
+**Rejoué de bout en bout le 8 décembre 2026** (compte `testeur`, usine réelle, cluster kubeadm 1.30.14, Argo CD 3.6.1 préinstallé, commandes de l'énoncé) : fichier de valeurs écrit avec l'adresse réelle du registre ; `argocd repo add` → `Successful` ; Application écrite avec l'adresse GitLab et le prénom ; `OutOfSync` / `Missing`, 7 objets ; `sync` puis `wait --health` : `Synced` / `Healthy`, 4 pods `Running`, `"commit":"1.4.0"` ; dérive à 5 → `OutOfSync`, `diff` `< replicas: 5` / `> replicas: 2` ; automatisation : API à `2/2` après une minute, site supprimé recréé en 20 s ; nettoyage de l'énoncé : Application, namespace, dépôt Argo CD et `envs/testeur` supprimés (push code 0).
