@@ -178,9 +178,9 @@ cosign verify --key cosign.pub --insecure-ignore-tlog=true $IMAGE      # par le 
 cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF        # par l'empreinte d'origine : valide
 ```
 
-1. **Par le tag** : `no signatures found` ; le tag désigne maintenant une autre empreinte, jamais signée. **Par l'empreinte d'origine** : signature valide, l'image signée n'a pas changé. Conclusion : on déploie et on vérifie **par empreinte**.
-2. **Non** : la signature garantit **l'origine** (c'est bien nous) et **l'intégrité** (rien n'a changé), pas l'absence de faille. C'est le rôle de Trivy.
-3. Interroger les **SBOM** de toutes les images : on cherche la bibliothèque et sa version, en une requête.
+*Partie « Pour aller plus loin » (facultative dans l'énoncé) :* **par le tag** : `no signatures found` ; le tag désigne maintenant une autre empreinte, jamais signée. **Par l'empreinte d'origine** : signature valide, l'image signée n'a pas changé. Conclusion : on déploie et on vérifie **par empreinte**.
+1. **Non** : la signature garantit **l'origine** (c'est bien nous) et **l'intégrité** (rien n'a changé), pas l'absence de faille. C'est le rôle de Trivy.
+2. Interroger les **SBOM** de toutes les images : on cherche la bibliothèque et sa version, en une requête.
 
 **Étape 4 : nettoyer** : `rm -f cosign.key cosign.pub sbom.cdx.json sans-journal.json` puis `unset SONAR_TOKEN COSIGN_PASSWORD`. La clé privée ne reste jamais sur une machine partagée ; dans l'usine, elle est dans les credentials Jenkins (`cosign-key`, `cosign-pass`).
 

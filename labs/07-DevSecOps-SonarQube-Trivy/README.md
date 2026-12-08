@@ -597,20 +597,6 @@ echo $REF
 
 **À faire :** créez votre paire de clés, puis signez l'image et attachez-lui son SBOM.
 
-<div class="admonition info" markdown>
-<p class="admonition-title"><strong>Le mot de passe Cosign : où le trouver ?</strong></p>
-
-**Nulle part : c'est vous qui l'inventez**, maintenant. Personne ne vous le donne.
-
-* Cosign va créer **votre** paire de clés. La clé **privée** (`cosign.key`) est celle qui signe : si quelqu'un la volait, il pourrait signer des images à votre place. Cosign la range donc **chiffrée**, protégée par un mot de passe.
-* Ce mot de passe, vous le choisissez : par exemple `Padel365-<prenom>!`. Tapez-le après `read -s COSIGN_PASSWORD`, puis `Entrée` (rien ne s'affiche, c'est voulu).
-* `export COSIGN_PASSWORD` le met à disposition de Cosign : `generate-key-pair` l'utilise pour **chiffrer** la clé, puis `sign` et `attest` l'utilisent pour la **déchiffrer** au moment de signer. Cosign ne vous le redemandera donc pas.
-* **Retenez-le** jusqu'à la fin de l'atelier : si vous ouvrez un nouveau terminal, refaites `read -s COSIGN_PASSWORD` et `export COSIGN_PASSWORD` avec **le même** mot de passe. Oublié ? Supprimez `cosign.key` et `cosign.pub`, et recommencez ce bloc avec un nouveau mot de passe.
-
-Dans l'usine, c'est pareil, en automatique : la clé et son mot de passe sont rangés dans les **credentials de Jenkins** (`cosign-key` et `cosign-pass`), et le pipeline les utilise sans que personne ne les voie.
-
-</div>
-
 **Terminal `bootstrap`**
 
 ```bash
@@ -666,7 +652,18 @@ echo $?
 
 Résultat attendu : `The following checks were performed on each of these signatures`, suivi des détails de la signature, puis `0`.
 
-**À faire :** jouez l'attaquant. Fabriquez une **autre** image, publiez-la **sous le même tag** que la vôtre, puis vérifiez à nouveau : une fois par le **tag**, une fois par l'**empreinte d'origine**.
+<div class="admonition question" markdown>
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+
+1. La signature garantit-elle que l'image est sans faille ?
+2. Une nouvelle faille touche une bibliothèque. Comment savoir en une minute quelles images de l'entreprise sont concernées ?
+
+</div>
+
+<details class="tip" markdown>
+<summary><strong>Pour aller plus loin : jouez l'attaquant</strong></summary>
+
+Que se passe-t-il si quelqu'un remplace votre image ? Fabriquez une **autre** image, publiez-la **sous le même tag** que la vôtre, puis vérifiez à nouveau : une fois par le **tag**, une fois par l'**empreinte d'origine**.
 
 **Terminal `bootstrap`**
 
@@ -687,19 +684,9 @@ echo $?
 
 **Ce qui se passe :** un **tag** (`secu-<prenom>`) n'est qu'une étiquette : l'attaquant l'a décollée de votre image pour la recoller sur la sienne. L'**empreinte** (`sha256:…`), elle, est calculée sur le contenu : elle désigne toujours votre image, et rien d'autre.
 
-<div class="admonition question" markdown>
-<p class="admonition-title"><strong>À vous de répondre</strong></p>
+**À vous de répondre :** que répond Cosign pour le tag ? Pour l'empreinte d'origine ? Pourquoi ?
 
-1. Que répond Cosign pour le tag ? Pour l'empreinte d'origine ? Expliquez.
-2. La signature garantit-elle que l'image est sans faille ?
-3. Une nouvelle faille touche une bibliothèque. Comment savoir en une minute quelles images de l'entreprise sont concernées ?
-
-</div>
-
-<details class="example" markdown>
-<summary><strong>Résultat attendu</strong></summary>
-
-Le tag `secu-<prenom>` désigne maintenant l'image de l'attaquant (nouvelle empreinte, non signée) : Cosign la refuse. L'empreinte d'origine reste signée et vérifiable.
+**Résultat attendu :** le tag `secu-<prenom>` désigne maintenant l'image de l'attaquant (nouvelle empreinte, non signée) : Cosign la refuse. L'empreinte d'origine reste signée et vérifiable.
 
 ![Terminal bootstrap : signature vérifiée par l'empreinte ; après remplacement de l'image derrière le même tag, la vérification par le tag échoue (no signatures found, code 10) et celle par l'empreinte d'origine réussit (code 0)](img/atelier07-verifier-attaque.png)
 
@@ -737,5 +724,5 @@ Le pipeline ne laisse plus passer une faille connue. Mais une fois l'application
 - [ ] Le projet `padel365-<prenom>` existe dans SonarQube, avec un verdict de Quality Gate.
 - [ ] Le premier scan Trivy renvoie `1` et cite `CVE-2022-42889` ; après correction, elle a disparu.
 - [ ] Le SBOM contient `commons-text` en version corrigée `1.10.0`.
-- [ ] `cosign verify` réussit sur l'empreinte signée et échoue (`no signatures found`) sur le tag remplacé.
+- [ ] `cosign verify` réussit sur l'empreinte signée (et, si vous avez joué l'attaquant, échoue sur le tag remplacé : `no signatures found`).
 - [ ] Votre `Jenkinsfile` contient les étapes `Qualité`, `Quality Gate` (après `Tests`) et `Scan` (entre `Images` et `Publier`).
