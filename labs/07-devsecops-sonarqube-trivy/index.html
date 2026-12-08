@@ -2152,17 +2152,6 @@
 </span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="nb">echo</span><span class="w"> </span><span class="nv">$REF</span>
 </span></code></pre></div>
 <p><strong>À faire :</strong> créez votre paire de clés, puis signez l'image et attachez-lui son SBOM.</p>
-<div class="admonition info">
-<p class="admonition-title"><strong>Le mot de passe Cosign : où le trouver ?</strong></p>
-<p><strong>Nulle part : c'est vous qui l'inventez</strong>, maintenant. Personne ne vous le donne.</p>
-<ul>
-<li>Cosign va créer <strong>votre</strong> paire de clés. La clé <strong>privée</strong> (<code>cosign.key</code>) est celle qui signe : si quelqu'un la volait, il pourrait signer des images à votre place. Cosign la range donc <strong>chiffrée</strong>, protégée par un mot de passe.</li>
-<li>Ce mot de passe, vous le choisissez : par exemple <code>Padel365-&lt;prenom&gt;!</code>. Tapez-le après <code>read -s COSIGN_PASSWORD</code>, puis <code>Entrée</code> (rien ne s'affiche, c'est voulu).</li>
-<li><code>export COSIGN_PASSWORD</code> le met à disposition de Cosign : <code>generate-key-pair</code> l'utilise pour <strong>chiffrer</strong> la clé, puis <code>sign</code> et <code>attest</code> l'utilisent pour la <strong>déchiffrer</strong> au moment de signer. Cosign ne vous le redemandera donc pas.</li>
-<li><strong>Retenez-le</strong> jusqu'à la fin de l'atelier : si vous ouvrez un nouveau terminal, refaites <code>read -s COSIGN_PASSWORD</code> et <code>export COSIGN_PASSWORD</code> avec <strong>le même</strong> mot de passe. Oublié ? Supprimez <code>cosign.key</code> et <code>cosign.pub</code>, et recommencez ce bloc avec un nouveau mot de passe.</li>
-</ul>
-<p>Dans l'usine, c'est pareil, en automatique : la clé et son mot de passe sont rangés dans les <strong>credentials de Jenkins</strong> (<code>cosign-key</code> et <code>cosign-pass</code>), et le pipeline les utilise sans que personne ne les voie.</p>
-</div>
 <p><strong>Terminal <code>bootstrap</code></strong></p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="c1"># Choisissez VOUS-MÊME un mot de passe pour votre clé (ex. Padel365-&lt;prenom&gt;!), écrivez-le, puis Entrée (rien ne s'affiche) ; retenez-le</span>
 </span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a><span class="nb">read</span><span class="w"> </span>-s<span class="w"> </span>COSIGN_PASSWORD
@@ -2221,7 +2210,16 @@
 </tbody>
 </table>
 <p>Résultat attendu : <code>The following checks were performed on each of these signatures</code>, suivi des détails de la signature, puis <code>0</code>.</p>
-<p><strong>À faire :</strong> jouez l'attaquant. Fabriquez une <strong>autre</strong> image, publiez-la <strong>sous le même tag</strong> que la vôtre, puis vérifiez à nouveau : une fois par le <strong>tag</strong>, une fois par l'<strong>empreinte d'origine</strong>.</p>
+<div class="admonition question">
+<p class="admonition-title"><strong>À vous de répondre</strong></p>
+<ol>
+<li>La signature garantit-elle que l'image est sans faille ?</li>
+<li>Une nouvelle faille touche une bibliothèque. Comment savoir en une minute quelles images de l'entreprise sont concernées ?</li>
+</ol>
+</div>
+<details class="tip">
+<summary><strong>Pour aller plus loin : jouez l'attaquant</strong></summary>
+<p>Que se passe-t-il si quelqu'un remplace votre image ? Fabriquez une <strong>autre</strong> image, publiez-la <strong>sous le même tag</strong> que la vôtre, puis vérifiez à nouveau : une fois par le <strong>tag</strong>, une fois par l'<strong>empreinte d'origine</strong>.</p>
 <p><strong>Terminal <code>bootstrap</code></strong></p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="c1"># L'attaquant fabrique une image différente : une simple étiquette suffit à changer l'empreinte</span>
 </span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>docker<span class="w"> </span>build<span class="w"> </span>--label<span class="w"> </span><span class="nv">attaque</span><span class="o">=</span>oui<span class="w"> </span>-t<span class="w"> </span><span class="nv">$IMAGE</span><span class="w"> </span>api/
@@ -2237,17 +2235,8 @@
 </span><span id="__span-22-12"><a id="__codelineno-22-12" name="__codelineno-22-12" href="#__codelineno-22-12"></a><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span>
 </span></code></pre></div>
 <p><strong>Ce qui se passe :</strong> un <strong>tag</strong> (<code>secu-&lt;prenom&gt;</code>) n'est qu'une étiquette : l'attaquant l'a décollée de votre image pour la recoller sur la sienne. L'<strong>empreinte</strong> (<code>sha256:…</code>), elle, est calculée sur le contenu : elle désigne toujours votre image, et rien d'autre.</p>
-<div class="admonition question">
-<p class="admonition-title"><strong>À vous de répondre</strong></p>
-<ol>
-<li>Que répond Cosign pour le tag ? Pour l'empreinte d'origine ? Expliquez.</li>
-<li>La signature garantit-elle que l'image est sans faille ?</li>
-<li>Une nouvelle faille touche une bibliothèque. Comment savoir en une minute quelles images de l'entreprise sont concernées ?</li>
-</ol>
-</div>
-<details class="example">
-<summary><strong>Résultat attendu</strong></summary>
-<p>Le tag <code>secu-&lt;prenom&gt;</code> désigne maintenant l'image de l'attaquant (nouvelle empreinte, non signée) : Cosign la refuse. L'empreinte d'origine reste signée et vérifiable.</p>
+<p><strong>À vous de répondre :</strong> que répond Cosign pour le tag ? Pour l'empreinte d'origine ? Pourquoi ?</p>
+<p><strong>Résultat attendu :</strong> le tag <code>secu-&lt;prenom&gt;</code> désigne maintenant l'image de l'attaquant (nouvelle empreinte, non signée) : Cosign la refuse. L'empreinte d'origine reste signée et vérifiable.</p>
 <p><img alt="Terminal bootstrap : signature vérifiée par l'empreinte ; après remplacement de l'image derrière le même tag, la vérification par le tag échoue (no signatures found, code 10) et celle par l'empreinte d'origine réussit (code 0)" src="../img/atelier07-verifier-attaque.png" /></p>
 </details>
 <h3 id="etape-4-nettoyer">Étape 4 : Nettoyer<a class="headerlink" href="#etape-4-nettoyer" title="Permanent link">&para;</a></h3>
@@ -2274,7 +2263,7 @@
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Le projet <code>padel365-&lt;prenom&gt;</code> existe dans SonarQube, avec un verdict de Quality Gate.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Le premier scan Trivy renvoie <code>1</code> et cite <code>CVE-2022-42889</code> ; après correction, elle a disparu.</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Le SBOM contient <code>commons-text</code> en version corrigée <code>1.10.0</code>.</li>
-<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>cosign verify</code> réussit sur l'empreinte signée et échoue (<code>no signatures found</code>) sur le tag remplacé.</li>
+<li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> <code>cosign verify</code> réussit sur l'empreinte signée (et, si vous avez joué l'attaquant, échoue sur le tag remplacé : <code>no signatures found</code>).</li>
 <li class="task-list-item"><label class="task-list-control"><input type="checkbox" disabled/><span class="task-list-indicator"></span></label> Votre <code>Jenkinsfile</code> contient les étapes <code>Qualité</code>, <code>Quality Gate</code> (après <code>Tests</code>) et <code>Scan</code> (entre <code>Images</code> et <code>Publier</code>).</li>
 </ul>
 
