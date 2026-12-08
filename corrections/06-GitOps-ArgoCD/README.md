@@ -42,6 +42,14 @@ kubectl create namespace padel365-dev                      # namespace vide : Ar
 read -s JETON                                              # coller le jeton GitLab, Entrée
 kubectl create secret docker-registry gitlab-registry -n padel365-dev \
   --docker-server=$REGISTRE --docker-username=testeur --docker-password="$JETON"
+cd ~
+git clone "$GITLAB_URL/padel365/gitops.git"     # « already exists » : déjà cloné
+cd ~/gitops
+git fetch origin
+git switch main                                  # branche de départ ; « Already on 'main' » : c'est bon
+git pull origin main
+git branch --show-current                        # main
+ls                                               # charts  envs
 ```
 
 *Explication :* deux outils ne doivent pas gérer le même namespace : la release Helm de l'Atelier 03 occuperait aussi le port 30365. Le secret `gitlab-registry` permet au cluster de télécharger les images privées ; le chart le cite dans `imagePullSecrets`.
@@ -68,9 +76,9 @@ Attendu : `'admin:login' logged in successfully`.
 **Étape 1 : décrire son environnement**
 
 ```bash
-cd ~
-git clone "$GITLAB_URL/padel365/gitops.git"   # le dépôt GitOps : le chart + un dossier par stagiaire
-cd gitops
+cd ~/gitops                                   # récupéré à l'étape 0
+git switch main
+git branch --show-current                     # main
 git config user.name                          # vide ? reprendre l'étape 1 de l'Atelier 01
 mkdir -p envs/testeur
 micro envs/testeur/values.yaml
