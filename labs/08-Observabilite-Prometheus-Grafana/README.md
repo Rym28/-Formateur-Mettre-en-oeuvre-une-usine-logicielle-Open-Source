@@ -359,27 +359,72 @@ Résultat attendu : `deployment "padel365-api" successfully rolled out`, puis la
 
 </details>
 
-### Étape 2 : Relever l'adresse d'un nœud
+### Étape 2 : Relever les deux adresses du nœud `k8s-control`
 
-**À faire :** relevez l'adresse interne d'un nœud : elle servira à envoyer du trafic à l'application (étape 5).
+Dans la suite, vous allez joindre le cluster de **deux endroits différents**, avec **deux adresses différentes** du **même nœud**, `k8s-control` :
+
+| Depuis… | Adresse à utiliser | Pourquoi |
+| :--- | :--- | :--- |
+| le **terminal `bootstrap`** (commandes `curl`, `k6`) | l'adresse **interne** de `k8s-control`, rangée dans `NOEUD` | `bootstrap` est dans le même réseau AWS que le cluster : il passe par l'intérieur |
+| votre **navigateur** (pages Prometheus et Grafana) | l'adresse **publique** de `k8s-control` | votre poste est sur Internet, hors d'AWS : il doit passer par l'adresse publique |
+
+Le **port** dit ensuite **quel service** vous joignez sur ce nœud : `30365` le site Padel365, `30090` Prometheus, `30300` Grafana.
+
+**À faire :** relevez l'adresse **interne** de `k8s-control`, et rangez-la dans `NOEUD`.
 
 **Terminal `bootstrap`**
 
 ```bash
-# Affiche les nœuds avec leur adresse interne (colonne INTERNAL-IP)
+# Affiche les nœuds avec leur adresse interne : lisez la colonne INTERNAL-IP de la ligne k8s-control
 kubectl get nodes -o wide
 ```
 
 **Terminal `bootstrap`**
 
 ```bash
-# Range l'adresse interne d'un nœud dans NOEUD : remplacez 10.0.1.23 par une INTERNAL-IP affichée
+# Range l'adresse interne de k8s-control dans NOEUD : remplacez 10.0.1.23 par la valeur lue
 NOEUD=10.0.1.23
 ```
 
-Notez cette adresse : la variable `NOEUD` disparaît si vous fermez le terminal.
+La variable `NOEUD` disparaît si vous fermez le terminal : notez l'adresse.
+
+**À faire :** relevez l'adresse **publique** de `k8s-control`, pour votre navigateur. Dans la console AWS : **EC2** → **Instances**, ligne **`k8s-control`**, colonne **Adresse IPv4 publique** (comme dans l'annexe « Ouvrir une application du cluster dans votre navigateur » de l'Atelier 00). Notez-la : dans la suite, elle est écrite `<IP publique de k8s-control>`.
 
 ### Étape 3 : Écrire le ServiceMonitor
+
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>Service et ServiceMonitor : qui pointe vers qui ?</strong></p>
+
+Ce sont deux objets différents, qui se suivent comme une chaîne :
+
+```text
+ServiceMonitor  --(étiquette app: padel365-api)-->  Service padel365-api  --(étiquette app: padel365-api)-->  pods de l'API
+ « Prometheus,                                       « l'adresse stable                                     « l'API, qui affiche
+   lis ce Service,                                     devant les pods ;                                      ses métriques sur
+   port http, page                                     son port s'appelle http »                              /actuator/prometheus »
+   /actuator/prometheus »
+```
+
+* Le **Service** existe déjà : le chart Helm l'a créé à l'étape 1. C'est l'**adresse stable** de l'API dans le cluster : les pods vont et viennent, le Service reste. Il retrouve les pods par leur étiquette `app: padel365-api`, et il donne un **nom** à son port : `http`.
+* Le **ServiceMonitor**, c'est vous qui l'écrivez. Il ne contient aucune adresse : il dit seulement à Prometheus **quel Service lire** (celui qui porte l'étiquette `app: padel365-api`), **sur quel port** (celui qui s'appelle `http`), **quelle page** (`/actuator/prometheus`) et **à quel rythme**.
+* Prometheus suit la chaîne : ServiceMonitor → Service → pods, puis il lit **chaque pod** de l'API. Avec 2 répliques, vous verriez 2 cibles.
+
+D'où les deux informations à aller chercher dans le Service avant d'écrire le ServiceMonitor : son **étiquette** et le **nom de son port**. Voici le Service, tel que le chart le crée :
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: padel365-api
+  labels:
+    app: padel365-api           # <- le ServiceMonitor le choisit par cette étiquette
+spec:
+  selector: { app: padel365-api }   # le Service, lui, choisit les pods par la même étiquette
+  ports:
+    - { name: http, port: 80, targetPort: http }   # <- le ServiceMonitor désigne ce port par son NOM : http
+```
+
+</div>
 
 **À faire :** écrivez `~/servicemonitor.yaml`, appliquez-le dans `padel365-dev`, puis vérifiez qu'il existe. Bloqué après les indices ? La solution commentée est en annexe, en fin d'atelier.
 
@@ -457,11 +502,30 @@ Autrement dit : « je ne lis que les `ServiceMonitor` qui portent l'étiquette `
 
 </details>
 
-### Étape 4 : Vérifier la cible dans Prometheus
+### Étape 4 : Vérifier dans Prometheus que l'API est bien lue
 
-**À faire :** relevez l'adresse IP **publique** du nœud `k8s-control` dans la console AWS : **EC2** → **Instances**, colonne **Adresse IPv4 publique**.
+**Ce qu'on vérifie.** Votre `ServiceMonitor` demande à Prometheus de venir lire l'API toutes les 15 secondes. Prometheus a une page qui liste **tout ce qu'il lit**, ses **cibles** (*targets*), avec leur état : `UP` (il arrive à lire) ou `DOWN` (il n'y arrive pas). Si l'API y apparaît en `UP`, la collecte fonctionne.
 
-Ouvrez `http://<IP du nœud>:30090/targets` dans votre navigateur. Cherchez le groupe de cibles dont le nom contient `padel365-dev/padel365-api` : il doit afficher `1 / 1 up`. Comptez jusqu'à une minute après le déploiement.
+**À faire :** dans votre **navigateur**, ouvrez la page des cibles de Prometheus, avec l'adresse **publique** de `k8s-control` relevée à l'étape 2 et le port de Prometheus, `30090` :
+
+```text
+http://<IP publique de k8s-control>:30090/targets
+```
+
+Par exemple : `http://54.123.45.67:30090/targets`.
+
+**À faire :** la page **Target health** liste beaucoup de cibles (Kubernetes, les nœuds, Prometheus lui-même…). Tapez `padel365` dans la zone de filtre en haut de la page : il ne reste que la vôtre.
+
+Lisez la ligne obtenue :
+
+| Ce que vous voyez | Ce que cela veut dire |
+| :--- | :--- |
+| `serviceMonitor/padel365-dev/padel365-api/0` | la cible créée par **votre** `ServiceMonitor` : namespace `padel365-dev`, nom `padel365-api` |
+| `1 / 1 up` | 1 cible sur 1 est lisible : votre unique pod d'API |
+| `UP` (en vert) | Prometheus lit bien `/actuator/prometheus` |
+| `Last scrape` | il y a combien de secondes a eu lieu la dernière lecture (moins de 15 s) |
+
+La cible apparaît dans la minute qui suit la création du `ServiceMonitor` : si elle n'est pas là, attendez un peu et rechargez la page.
 
 <details class="example" markdown>
 <summary><strong>Résultat attendu</strong></summary>
@@ -481,6 +545,8 @@ Ouvrez `http://<IP du nœud>:30090/targets` dans votre navigateur. Cherchez le g
 
 ### Étape 5 : Générer du trafic et lire une métrique
 
+**La charge k6, c'est quoi ?** **k6** est un outil qui **simule des utilisateurs** : il envoie des requêtes à l'API, comme le feraient de vrais joueurs depuis leur téléphone. Le scénario `charge/samedi-soir.js` imite un samedi soir : il monte à **20 utilisateurs** en une minute, les garde 3 minutes, puis redescend. Chacun consulte en boucle le classement, les matchs et les joueurs (lecture seule : il n'enregistre aucun match). Sans ce trafic, l'API ne ferait rien, et vos graphiques resteraient vides.
+
 Ouvrez un **deuxième** terminal `bootstrap` (nouvel onglet CloudShell, puis `ssh bootstrap`) : la charge y tournera pendant que vous travaillez dans le premier.
 
 **À faire :** dans le deuxième terminal, lancez la charge d'un samedi soir (20 utilisateurs pendant 4 minutes 30). Laissez-la tourner.
@@ -490,7 +556,7 @@ Ouvrez un **deuxième** terminal `bootstrap` (nouvel onglet CloudShell, puis `ss
 ```bash
 # Se place dans le dépôt
 cd ~/padel365
-# Lance la charge k6 sur le frontend : remplacez 10.0.1.23 par l'adresse du nœud notée à l'étape 2
+# Lance la charge k6 sur le site : remplacez 10.0.1.23 par l'adresse INTERNE de k8s-control (la valeur de NOEUD, étape 2)
 k6 run --quiet -e BASE_URL=http://10.0.1.23:30365 charge/samedi-soir.js
 ```
 
@@ -505,7 +571,7 @@ curl -X POST $NOEUD:30365/api/matchs -H 'Content-Type: application/json' -d '{"j
 
 Résultat attendu : trois réponses qui commencent par `{"id":`. Quand k6 a fini, le deuxième terminal affiche son résumé.
 
-**À faire :** ouvrez `http://<IP du nœud>:30090/query`, tapez le nom de la métrique métier ci-dessous, puis cliquez sur **Execute**.
+**À faire :** ouvrez `http://<IP publique de k8s-control>:30090/query`, tapez le nom de la métrique métier ci-dessous, puis cliquez sur **Execute**.
 
 ```text
 padel365_matchs_enregistres_total
@@ -552,7 +618,7 @@ kubectl -n monitoring label configmap padel365-red grafana_dashboard=1
 
 Résultat attendu : `configmap/padel365-red created`, puis `configmap/padel365-red labeled`. Grafana charge le tableau en moins d'une minute.
 
-Ouvrez `http://<IP du nœud>:30300/d/padel365-red` dans votre navigateur, connectez-vous (`admin` / `padel365`), puis choisissez `padel365-dev` dans la liste **Namespace** en haut du tableau.
+Ouvrez `http://<IP publique de k8s-control>:30300/d/padel365-red` dans votre navigateur, connectez-vous (`admin` / `padel365`), puis choisissez `padel365-dev` dans la liste **Namespace** en haut du tableau.
 
 <div class="admonition question" markdown>
 <p class="admonition-title"><strong>À vous de répondre</strong></p>
@@ -639,7 +705,7 @@ L'usine logicielle est complète : le code est relu, construit, testé, sécuris
 ## Critères de Validation (Checklist)
 
 - [ ] Prometheus affiche la métrique `padel365_matchs_enregistres_total`.
-- [ ] Dans `http://<IP du nœud>:30090/targets`, le groupe `padel365-dev/padel365-api` affiche `1 / 1 up`.
+- [ ] Dans `http://<IP publique de k8s-control>:30090/targets`, le groupe `padel365-dev/padel365-api` affiche `1 / 1 up`.
 - [ ] La requête `padel365_matchs_enregistres_total` renvoie une valeur d'au moins 3.
 - [ ] Le tableau **Padel365 · RED** affiche des courbes pour le namespace `padel365-dev`.
 - [ ] Votre panneau `Matchs enregistrés (5 min) - <prenom>` est enregistré dans le tableau.

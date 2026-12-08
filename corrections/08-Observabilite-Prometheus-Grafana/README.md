@@ -106,7 +106,7 @@ docker push $IMAGE:$TAG
 
 **Étape 1 : déployer l'API** (commandes données : namespace, secret `registre-usine`, `patch serviceaccount`, `helm upgrade --install … --set api.image.tag=$TAG …`, deux `rollout status`). Attendu : `successfully rolled out` pour `padel365-api` puis `padel365-web`.
 
-**Étape 2 : relever l'adresse d'un nœud**
+**Étape 2 : relever les deux adresses de `k8s-control`** (interne dans `NOEUD` pour le terminal, publique pour le navigateur)
 
 ```bash
 kubectl get nodes -o wide     # colonne INTERNAL-IP
@@ -149,7 +149,7 @@ spec:
     ```
 2. **Pourquoi à côté de l'application ?** La collecte voyage avec l'application : elle est créée dans chaque environnement, relue en Merge Request, et l'équipe n'a pas besoin des droits sur la configuration de Prometheus. L'opérateur Prometheus lit ces objets et met à jour Prometheus tout seul.
 
-**Étape 4 : vérifier la cible** : `http://<IP publique de k8s-control>:30090/targets`, groupe `serviceMonitor/padel365-dev/padel365-api/0`, **`1 / 1 up`**, en moins d'une minute.
+**Étape 4 : vérifier la cible** : `http://<IP publique de k8s-control>:30090/targets` (navigateur, adresse PUBLIQUE ; le terminal, lui, utilise l'adresse INTERNE rangée dans `NOEUD`), groupe `serviceMonitor/padel365-dev/padel365-api/0`, **`1 / 1 up`**, en moins d'une minute.
 
 **Si ça bloque :** pas de cible → `ServiceMonitor` absent ou étiquette `release` manquante. Cible `DOWN` en `404` → l'image ne contient pas la dépendance de l'exercice 1 : reconstruire avec un **nouveau** tag. Page inaccessible → ports 30000-32767 filtrés par le réseau de l'entreprise : secours par le port 80 (Atelier 00).
 
