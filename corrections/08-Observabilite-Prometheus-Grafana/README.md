@@ -158,7 +158,8 @@ spec:
 ```bash
 # deuxième terminal
 cd ~/padel365
-k6 run --quiet -e BASE_URL=http://172.31.44.253:30365 charge/samedi-soir.js
+NOEUD=172.31.32.239                     # nouveau terminal : adresse interne de k8s-control
+k6 run --quiet -e BASE_URL=http://$NOEUD:30365 charge/samedi-soir.js
 # premier terminal, trois fois
 curl -X POST $NOEUD:30365/api/matchs -H 'Content-Type: application/json' -d '{"joueLe":"2026-12-01","lieu":"Atelier 08","joueurA1":1,"joueurA2":2,"joueurB1":3,"joueurB2":4,"score":"6-4 6-3"}'
 ```
