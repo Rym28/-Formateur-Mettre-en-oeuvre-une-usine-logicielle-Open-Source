@@ -89,7 +89,9 @@ docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cac
 
     *Explication :* l'usine utilise **SonarQube Community Build** (version 26.10, gratuite et open source). Elle analyse **le code écrit par l'équipe** (bugs, failles dans notre code, code confus), mais **pas les failles connues des bibliothèques** utilisées : cette fonction (*SCA*, analyse des dépendances) est réservée aux éditions payantes. D'où Trivy à l'exercice 2, qui trouve CVE-2022-42889 dans `commons-text` 1.9. Autres limites de la Community, utiles à citer : une seule branche analysée (pas d'analyse des branches ni des Merge Requests), pas de rapports de conformité (OWASP, PCI).
 
-**Étape 3 : ajouter l'analyse au pipeline** : le stagiaire colle les étapes `Qualité` et `Quality Gate` (données) juste après `Tests`, puis `grep -n "stage(" Jenkinsfile`.
+**Étape 3 : ajouter l'analyse au pipeline** : le stagiaire colle les étapes `Qualité`, `Quality Gate` et `Rapport qualité` (données) juste après `Tests`, puis `grep -n "stage(" Jenkinsfile`.
+
+*`Rapport qualité`, à expliquer :* après le verdict, trois appels à l'API web de SonarQube (`api/qualitygates/project_status`, `api/measures/component`, `api/issues/search`) écrivent le verdict, les mesures et les problèmes dans `rapports/`, avec `report-task.txt` (fiche de l'analyse) ; `archiveArtifacts` les range **avec le build**. Intérêt : une trace datée et attachée au build, même si le projet SonarQube est réanalysé ou réinstallé (audit, preuve de conformité). `withSonarQubeEnv` fournit `$SONAR_HOST_URL` et `$SONAR_AUTH_TOKEN` : aucun secret écrit. L'étape est avant `Scan` : le rapport existe aussi pour un build qui échoue ensuite.
 
 4. **Pourquoi avant la construction des images ?** Si le code est refusé, inutile de construire et publier une image : on arrête au plus tôt (*shift-left*), on gagne du temps et rien de mauvais n'atteint le registre. C'est `waitForQualityGate abortPipeline: true` qui arrête tout.
 
@@ -120,7 +122,7 @@ echo $?                                                  # 1
 4. **Pourquoi avant la publication ?** Une image vulnérable ne doit **jamais** atteindre le registre : une fois publiée, n'importe qui (Argo CD, un collègue) peut la déployer.
 5. `trivy fs --scanners secret --offline-scan --exit-code 1 .` cherche des **secrets oubliés** (clés, mots de passe) dans le code du dépôt. L'équipe ajoute aussi `trivy config` sur les Dockerfile (mauvaises configurations).
 
-Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)`.
+Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Rapport qualité`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)`.
 
 **Étape 3 : pousser : le pipeline doit échouer** (commandes données)
 
@@ -216,6 +218,8 @@ cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF        # par l'e
 **Étape 4 : nettoyer** : `rm -f cosign.key cosign.pub sbom.cdx.json sans-journal.json` puis `unset SONAR_TOKEN COSIGN_PASSWORD`. La clé privée ne reste jamais sur une machine partagée ; dans l'usine, elle est dans les credentials Jenkins (`cosign-key`, `cosign-pass`).
 
 ## Testé
+
+**Étape `Rapport qualité`, testée le 8 décembre 2026** (compte `testeur`, blocs copiés de l'énoncé, branche `feature/ci-secu-rapport`) : build **#1 SUCCESS**, `Archiving artifacts` ; 4 artefacts : `sonar-verdict.json` (`"status":"OK"`), `sonar-mesures.json` (couverture 54.1, 0 bug, 0 vulnérabilité, 0 code smell, 644 lignes), `sonar-problemes.json` (`"total":0`), `sonar-analyse.txt` (`projectKey=padel365-api`, `dashboardUrl=http://sonarqube:9000/…`, adresse interne à Jenkins). Ordre des étapes conforme à l'énoncé. Branche supprimée.
 
 **Pipeline échec puis succès, rejoué le 8 décembre 2026** (compte `testeur`, branche `pratique-8.1-depart` réelle, blocs de l'énoncé insérés tels quels, branche neuve `feature/ci-secu-demo`) : push avec `commons-text` 1.9 → build **#1 FAILURE** : `Quality gate is 'OK'`, `Scan` trouve CVE-2022-42889 (CRITICAL, 1.9 → 1.10.0), `ERROR: script returned exit code 1`, `Publier` sautée « due to earlier failure(s) » ; push de la correction 1.10.0 → build **#2 SUCCESS** : `Scan` 0 faille (`api`, `web`), `Publier` sautée « due to when conditional », page de la branche « Quality Gate Passed ». Branches de test supprimées.
 
