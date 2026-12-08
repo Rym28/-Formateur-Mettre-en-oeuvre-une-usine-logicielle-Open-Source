@@ -42,6 +42,8 @@ API Padel365 (/actuator/prometheus)  <-- collecte toutes les 15 s --  Prometheus
 | **Prometheus** | **Collecte** les métriques toutes les 15 s, les **stocke** | Logstash (collecte) + Elasticsearch (stockage) |
 | **Grafana** | **Visualise** les métriques dans des tableaux de bord | Kibana |
 
+**En résumé :** l'API **mesure**, Prometheus **collecte** et garde les mesures, Grafana les **affiche** : la même chaîne que la pile ELK, mais pour les chiffres au lieu des logs.
+
 Les **logs** racontent chaque événement ; les **métriques** comptent et mesurent dans le temps (combien, à quel rythme, en combien de temps). Les deux se complètent : on repère un problème sur un graphique de métriques, on l'explique dans les logs.
 
 <div class="admonition tip" markdown>
@@ -99,6 +101,8 @@ helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheu
 | `allowUiUpdates=true` | Les tableaux de bord importés depuis Kubernetes restent modifiables dans Grafana (exercice 3) |
 | `grafana.service…`, `prometheus.service…` | Grafana sur le port `30300` et Prometheus sur le port `30090` de chaque nœud |
 | `retention=1d` | Les métriques sont gardées un jour : économise le disque des nœuds |
+
+**En résumé :** une version figée pour tous, un mot de passe pour Grafana, des tableaux modifiables, deux portes d'entrée (Grafana sur `30300`, Prometheus sur `30090`) et des mesures gardées un jour.
 
 Le nom de la release, `kube-prometheus-stack`, compte : Prometheus ne collecte que les `ServiceMonitor` qui portent l'étiquette `release: kube-prometheus-stack`.
 
@@ -346,6 +350,8 @@ kubectl -n padel365-dev rollout status deploy/padel365-web --timeout=300s
 | `web.image.repo` | L'image du frontend publiée dans le registre de l'usine (tag `1.4.0` du chart) |
 | `web.service…` | Le frontend, joignable sur le port `30365` de chaque nœud, relaie `/api` vers l'API : c'est par lui que passeront vos requêtes |
 
+**En résumé :** on déploie Padel365 avec **votre** image d'API, l'image du site fournie par l'usine, et un site joignable sur le port `30365`.
+
 Résultat attendu : `deployment "padel365-api" successfully rolled out`, puis la même ligne pour `padel365-web`.
 
 <details class="tip" markdown>
@@ -367,6 +373,8 @@ Dans la suite, vous allez joindre le cluster de **deux endroits différents**, a
 | :--- | :--- | :--- |
 | le **terminal `bootstrap`** (commandes `curl`, `k6`) | l'adresse **interne** de `k8s-control`, rangée dans `NOEUD` | `bootstrap` est dans le même réseau AWS que le cluster : il passe par l'intérieur |
 | votre **navigateur** (pages Prometheus et Grafana) | l'adresse **publique** de `k8s-control` | votre poste est sur Internet, hors d'AWS : il doit passer par l'adresse publique |
+
+**En résumé :** le terminal utilise l'adresse **interne** (`$NOEUD`), le navigateur l'adresse **publique** : c'est le même nœud, `k8s-control`.
 
 Le **port** dit ensuite **quel service** vous joignez sur ce nœud : `30365` le site Padel365, `30090` Prometheus, `30300` Grafana.
 
@@ -525,6 +533,8 @@ Lisez la ligne obtenue :
 | `UP` (en vert) | Prometheus lit bien `/actuator/prometheus` |
 | `Last scrape` | il y a combien de secondes a eu lieu la dernière lecture (moins de 15 s) |
 
+**En résumé :** une ligne `serviceMonitor/padel365-dev/padel365-api` en `UP`, `1 / 1` : Prometheus lit bien les métriques de votre API.
+
 La cible apparaît dans la minute qui suit la création du `ServiceMonitor` : si elle n'est pas là, attendez un peu et rechargez la page.
 
 <details class="example" markdown>
@@ -545,13 +555,29 @@ La cible apparaît dans la minute qui suit la création du `ServiceMonitor` : si
 
 ### Étape 5 : Générer du trafic et lire une métrique
 
-**Pourquoi cette étape ?** Une API que personne n'utilise n'a rien à mesurer : les compteurs restent à zéro et les graphiques vides. On va donc lui envoyer de l'activité de deux façons, puis aller lire le résultat dans Prometheus.
+**Le scénario.** On rejoue un **samedi soir** chez Padel365 : beaucoup de joueurs ouvrent l'application pour consulter le classement, et quelques-uns enregistrent le match qu'ils viennent de jouer. Pendant ce temps, Prometheus observe. À la fin, vous vérifiez qu'il a bien **compté** les matchs enregistrés.
 
-| Qui | Fait quoi | Où |
-| :--- | :--- | :--- |
-| **k6** | simule des joueurs qui **consultent** le site pendant 4 min 30 | 2ᵉ terminal |
-| **vous** | **enregistrez** 3 matchs, à la main | 1er terminal |
-| **Prometheus** | relève les compteurs toutes les 15 s ; vous lisez le résultat | navigateur |
+Pourquoi ? Une API que personne n'utilise n'a rien à mesurer : ses compteurs restent à zéro et les graphiques vides. Il faut donc d'abord lui donner de l'activité.
+
+| Rôle dans le scénario | Qui le joue | Ce qu'il fait | Où |
+| :--- | :--- | :--- | :--- |
+| la **foule** du samedi soir | **k6** | 20 joueurs simulés **consultent** le classement, les matchs, les joueurs ; ils ne créent rien | 2ᵉ terminal |
+| les joueurs qui **enregistrent** leur match | **vous** | 3 matchs enregistrés, à la main | 1er terminal |
+| l'**observateur** | **Prometheus** | relève les compteurs de l'API toutes les 15 secondes | il tourne seul dans le cluster |
+| le **contrôle** | **vous** | lisez le compteur des matchs dans Prometheus | navigateur |
+
+**En résumé :** k6 joue la foule, vous enregistrez les matchs, Prometheus compte, et vous vérifiez le compte.
+
+Le déroulé, dans le temps :
+
+```text
+minute 0      lancez k6 (2e terminal)          ->  la foule arrive : 20 joueurs qui consultent
+minute 1 à 2  enregistrez 3 matchs (1er terminal) ->  le compteur des matchs passe de 0 à 3
+minute 2 à 3  ouvrez Prometheus (navigateur)   ->  vous lisez : padel365_matchs_enregistres_total = 3
+minute 4:30   k6 s'arrête et affiche son résumé ->  la foule repart
+```
+
+Le trafic de k6 servira surtout à l'**exercice 3** : c'est lui qui dessinera les courbes du tableau de bord (requêtes par seconde, temps de réponse).
 
 #### 5.1 Lancer la charge k6, dans un deuxième terminal
 
@@ -592,6 +618,8 @@ curl -X POST $NOEUD:30365/api/matchs -H 'Content-Type: application/json' -d '{"j
 | `-H 'Content-Type: application/json'` | prévient l'API que les données sont au format JSON |
 | `-d '{…}'` | le match lui-même : date, lieu, les quatre joueurs, le score |
 
+**En résumé :** cette commande enregistre un match dans l'API, comme le ferait l'application d'un joueur.
+
 Résultat attendu : trois réponses qui commencent par `{"id":`, avec un numéro différent à chaque fois.
 
 #### 5.3 Lire le compteur dans Prometheus, dans le navigateur
@@ -629,10 +657,31 @@ Une valeur plus petite que 3 ? Attendez 15 secondes (la prochaine relève), puis
 
 * Un tableau de bord est un **fichier JSON** : l'équipe le versionne dans Git (`monitoring/`) et l'importe, comme du code.
 * Un panneau, c'est une **requête** sur les métriques, plus une **visualisation** (courbe, chiffre…).
+* **RED** = **R**ate (combien de requêtes), **E**rrors (combien échouent), **D**uration (en combien de temps) : les trois chiffres qui disent si un service va bien.
 
 </div>
 
-### Étape 1 : Importer le tableau de bord RED
+### Étape 1 : Importer le tableau de bord RED (débit, erreurs, durée)
+
+<div class="admonition info" markdown>
+<p class="admonition-title"><strong>RED : trois questions pour savoir si un service va bien</strong></p>
+
+**RED** est une méthode simple : pour juger la santé d'un service vu par ses utilisateurs, on regarde **trois** chiffres, et seulement trois. Chaque lettre est l'initiale d'un mot anglais :
+
+| Lettre | Mot | La question | Dans Padel365 | Le panneau |
+| :--- | :--- | :--- | :--- | :--- |
+| **R** | *Rate* (débit) | Combien de **requêtes** l'API reçoit-elle par seconde ? | le samedi soir, le débit monte | « Rate : requêtes par seconde » |
+| **E** | *Errors* (erreurs) | Quelle **part** de ces requêtes échoue ? | une erreur = un joueur qui voit une page d'erreur | « Errors : taux de réponses 5xx » |
+| **D** | *Duration* (durée) | En combien de **temps** l'API répond-elle ? | au-delà de quelques secondes, le joueur abandonne | « Duration : latence p95 » |
+
+**En résumé :** **R** = combien de requêtes, **E** = combien échouent, **D** = en combien de temps.
+
+* **5xx** : les codes de réponse qui veulent dire « l'API a eu un problème » (500, 503…).
+* **p95** : le temps dans lequel répondent **95 %** des requêtes. On ne prend pas la moyenne : elle cache les quelques joueurs qui attendent très longtemps.
+
+Si les trois vont bien, les utilisateurs sont contents. Si l'un se dégrade, on sait **où** chercher : trop de monde (R), des pannes (E), ou de la lenteur (D). Le tableau contient aussi trois autres panneaux : les **matchs enregistrés** (la métrique métier de l'exercice 1), la **mémoire** et le **processeur** de l'API.
+
+</div>
 
 Le tableau de bord de l'équipe est dans `monitoring/grafana-padel365-red.json`.
 
@@ -670,7 +719,24 @@ Le service commercial veut suivre l'activité : le nombre de matchs enregistrés
     ![Tableau Padel365 · RED en mode édition : le + bleu de la barre de droite ouvre le volet Add et sa vignette Panel](img/atelier08-grafana-volet-add.png)
 
 2. Dans le volet de droite, cliquez sur **Edit visualization**.
-3. Dans l'éditeur de requête (en bas), passez de **Builder** à **Code**, puis écrivez **votre** requête : l'augmentation du compteur de matchs sur 5 minutes, toutes instances additionnées, pour le namespace choisi (`namespace="$namespace"`).
+3. Dans l'éditeur de requête (en bas), passez de **Builder** à **Code**, puis copiez cette requête dans la zone de saisie :
+
+    ```text
+    sum(increase(padel365_matchs_enregistres_total{namespace="$namespace"}[5m]))
+    ```
+
+    Elle se lit **de l'intérieur vers l'extérieur** :
+
+    | Morceau | Ce qu'il veut dire |
+    | :--- | :--- |
+    | `padel365_matchs_enregistres_total` | le compteur des matchs, vu à l'exercice 1 : il ne fait que monter depuis le démarrage de l'API |
+    | `{namespace="$namespace"}` | ne garder que le namespace choisi en haut du tableau (`$namespace` : la liste **Namespace**, réglée sur `padel365-dev`) |
+    | `[5m]` | regarder les **5 dernières minutes** |
+    | `increase(…)` | de combien le compteur a **augmenté** pendant ces 5 minutes : le nombre de matchs enregistrés récemment, et non le total depuis le démarrage |
+    | `sum(…)` | **additionner** : si l'API tourne en plusieurs exemplaires (pods), on obtient un seul total |
+
+    **En résumé :** « combien de matchs ont été enregistrés ces 5 dernières minutes, dans mon namespace ». Juste après vos 3 matchs, la courbe monte à environ 3, puis redescend à 0 cinq minutes plus tard.
+
 4. Cliquez sur **Run queries** : la courbe s'affiche, et le volet de droite propose des **Suggestions** de visualisation (elles apparaissent après quelques secondes).
 
     ![Éditeur de panneau de Grafana : requête en mode Code, courbe affichée après Run queries, suggestions Time series à droite](img/atelier08-grafana-editeur-panneau.png)
@@ -679,7 +745,25 @@ Le service commercial veut suivre l'activité : le nombre de matchs enregistrés
 
     ![Volet Panel options : le champ Title contient le titre du panneau](img/atelier08-grafana-titre-panneau.png)
 
-6. Cliquez sur **Save** (en haut), puis sur **Save** dans le volet *Save dashboard*. Cliquez sur **Back**, puis sur **Exit edit** pour quitter le mode édition.
+6. Enregistrez le tableau, en quatre clics :
+
+    a. Cliquez sur **Save**, en haut à droite.
+
+    ![Grafana, éditeur de panneau : le bouton Save de la barre du haut, encadré en rouge](img/atelier08-grafana-enregistrer-1-save.png)
+
+    b. Le volet **Save dashboard** s'ouvre à droite. Le champ **Message** est facultatif (une note sur votre modification). Cliquez sur **Save**, en bas du volet.
+
+    ![Volet Save dashboard : le champ Message facultatif et le bouton Save, encadré en rouge](img/atelier08-grafana-enregistrer-2-volet.png)
+
+    c. Le tableau est enregistré, mais vous êtes encore dans l'éditeur du panneau. Cliquez sur **Back**, en haut à droite, pour revenir au tableau.
+
+    ![Grafana, éditeur de panneau : le bouton Back, en haut à droite, encadré en rouge](img/atelier08-grafana-enregistrer-3-back.png)
+
+    d. Le tableau est encore en mode édition. Cliquez sur **Exit edit**, en haut à droite, pour revenir à l'affichage normal.
+
+    ![Grafana, tableau en mode édition : le bouton Exit edit, en haut à droite, encadré en rouge](img/atelier08-grafana-enregistrer-4-exit.png)
+
+    **En résumé :** **Save**, **Save**, **Back**, **Exit edit**. Sans le deuxième **Save**, rien n'est enregistré ; sans **Exit edit**, vous restez en mode édition.
 
 <details class="example" markdown>
 <summary><strong>Résultat attendu</strong></summary>
@@ -689,13 +773,31 @@ Le service commercial veut suivre l'activité : le nombre de matchs enregistrés
 </details>
 
 <details class="tip" markdown>
-<summary><strong>Indice : la requête du panneau</strong></summary>
+<summary><strong>Il vous reste du temps ? Ajoutez un deuxième panneau</strong></summary>
 
-`increase` donne l'augmentation d'un compteur sur une fenêtre ; `sum` additionne.
+L'API expose bien d'autres mesures que les matchs. En voici deux, prêtes à l'emploi. Refaites les points 1 à 6 ci-dessus, avec l'une de ces requêtes et le titre proposé.
+
+**Panneau « Connexions à la base - `<prenom>` »**
+
+```text
+sum(hikaricp_connections_active{namespace="$namespace"})
+```
+
+**Panneau « Fils d'exécution de l'API - `<prenom>` »**
+
+```text
+sum(jvm_threads_live_threads{namespace="$namespace"})
+```
+
+| Métrique | Ce qu'elle mesure | Ce qu'on y lit |
+| :--- | :--- | :--- |
+| `hikaricp_connections_active` | le nombre de **connexions à la base de données** en cours d'utilisation par l'API (HikariCP est la réserve de connexions de Spring Boot) | elle monte quand beaucoup de joueurs consultent en même temps : relancez la charge k6 pour la voir bouger |
+| `jvm_threads_live_threads` | le nombre de **fils d'exécution** (*threads*) vivants dans l'API : chacun traite une tâche, par exemple une requête | il augmente un peu sous charge, puis se stabilise |
+| `{namespace="$namespace"}` et `sum(…)` | comme pour le panneau des matchs : le namespace choisi en haut du tableau, et un total pour tous les pods | |
+
+**En résumé :** ce sont des métriques **techniques**, fournies par Spring Boot sans rien écrire, à côté de la métrique **métier** des matchs ; elles montrent comment l'API tient la charge.
 
 </details>
-
-Il vous reste du temps ? Ajoutez un autre panneau avec une métrique repérée dans `/actuator/prometheus` (`jvm_threads_live_threads`, `hikaricp_connections_active`…).
 
 <div class="admonition question" markdown>
 <p class="admonition-title"><strong>À vous de répondre</strong></p>
@@ -773,6 +875,8 @@ spec:
 | `selector.matchLabels` | désigne le Service de l'API par son étiquette `app: padel365-api` |
 | `port: http` | le **nom** du port dans le Service (`kubectl -n padel365-dev get svc padel365-api -o yaml`, rubrique `ports`) |
 | `path` et `interval` | quelle page lire, et à quel rythme |
+
+**En résumé :** le `ServiceMonitor` dit à Prometheus **quel Service** lire, sur **quel port**, **quelle page** et **à quel rythme** ; sans l'étiquette `release`, il est ignoré.
 
 **Terminal `bootstrap`**
 

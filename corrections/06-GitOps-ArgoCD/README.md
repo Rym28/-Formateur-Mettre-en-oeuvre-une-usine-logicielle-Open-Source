@@ -222,7 +222,7 @@ argocd app rollback padel365-testeur 1               # question 1 : refusé
 2. `git log envs/testeur` : auteur, date et message de chaque déploiement et de son annulation ; `argocd app history` le confirme (3 entrées). L'historique Git **est** le journal des déploiements.
 3. Elle **écrit le nouveau tag dans le dépôt GitOps** et pousse (commit automatique). Avantage : Jenkins n'a **aucun accès au cluster** ; une compromission de Jenkins ne donne pas la production (elle donne l'écriture dans Git, d'où la revue par Merge Request pour la production).
 
-**Repartir de zéro :** `argocd app delete padel365-testeur --yes` puis `kubectl delete pvc --all -n padel365-dev` (le volume d'un StatefulSet n'est jamais supprimé automatiquement).
+**Repartir de zéro :** encadré « 🔄 Repartez de zéro » de l'étape 0 de l'énoncé : `kubectl -n argocd delete application padel365-<prenom> --ignore-not-found`, `kubectl delete namespace padel365-dev --ignore-not-found` (pods, base, volume et secret partent avec), `argocd repo rm …`, puis `git rm -r envs/<prenom>` / commit / push dans `~/gitops`, et `rm -rf ~/gitops ~/application.yaml`. Testé le 8 décembre 2026 : suppression effective, et un second passage est sans effet (code 0). `argocd repo rm` sur un dépôt absent répond `permission denied` (et non « not found ») : sans conséquence. Argo CD lui-même n'est pas touché.
 
 ## Testé
 
