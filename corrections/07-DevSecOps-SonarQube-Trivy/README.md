@@ -97,7 +97,7 @@ docker run --rm -e SONAR_HOST_URL -e SONAR_TOKEN -v "$PWD/api:/src" -v maven-cac
 
 ### Exercice 2 : Trivy
 
-**Étape 1 : scanner l'image** (commande à construire)
+**Étape 1 : scanner l'image** (commande donnée et expliquée dans l'énoncé)
 
 ```bash
 trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 $IMAGE
