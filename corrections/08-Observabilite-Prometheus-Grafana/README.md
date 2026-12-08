@@ -71,11 +71,15 @@ cd ~/padel365 && git fetch origin && git switch pratique-9.1-depart
 
 ### Exercice 1 : exposer les métriques de l'application
 
-**Étape 1 : lire la configuration** (commandes données : `cat application.yaml`, `grep Counter.builder`, `grep actuator`)
+**Étape 1 : lire la configuration** (passages extraits et expliqués dans l'énoncé ; commandes facultatives)
 
-1. `health`, `info` et `prometheus` (`management.endpoints.web.exposure.include`).
-2. `application=padel365-api` sur toutes les métriques (`management.metrics.tags`). Elle sert à filtrer les requêtes et les tableaux de bord sur cette application quand plusieurs applications partagent le même Prometheus.
-3. `padel365.matchs.enregistres`. Prometheus l'exposera sous le nom `padel365_matchs_enregistres_total` : les points deviennent `_`, et les compteurs prennent le suffixe `_total`.
+1. `/actuator/prometheus` (ligne `include: health,info,prometheus`).
+2. `application=padel365-api` (ligne `application: ${spring.application.name}`, qui vaut `padel365-api`).
+3. `padel365_matchs_enregistres_total` : le nom du code `padel365.matchs.enregistres`, points remplacés par `_`, suffixe `_total` des compteurs.
+4. L'**activité** de l'application : c'est une métrique **métier** (les métriques techniques, mémoire ou processeur, sont fournies par Spring Boot sans rien écrire).
+5. La bibliothèque `micrometer-registry-prometheus`, qui écrit les mesures au format de Prometheus (ajoutée à l'étape 2).
+
+*À dire :* le stagiaire n'a pas à comprendre le Java ; il doit retenir que l'**équipe de développement** a préparé la mesure (Actuator + compteur), et que l'exploitation n'a plus qu'à **l'exposer** et la **collecter**.
 
 **Étape 2 : ajouter le format Prometheus**
 
