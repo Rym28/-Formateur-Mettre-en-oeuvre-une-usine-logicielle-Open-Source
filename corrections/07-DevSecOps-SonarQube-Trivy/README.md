@@ -115,7 +115,28 @@ echo $?                                                  # 1
 2. Installée **1.9** ; corrigée en **1.10.0** (colonne *Fixed Version*).
 3. Jenkins **arrêterait le pipeline** : code retour 1 = étape en échec, l'image n'est jamais publiée.
 
-**Étape 2 : corriger** (commandes données)
+**Étape 2 : ajouter le scan au pipeline** : le stagiaire colle l'étape `Scan` (donnée) entre `Images` et `Publier`, vérifie l'ordre, puis lit `git show origin/main:Jenkinsfile`.
+
+4. **Pourquoi avant la publication ?** Une image vulnérable ne doit **jamais** atteindre le registre : une fois publiée, n'importe qui (Argo CD, un collègue) peut la déployer.
+5. `trivy fs --scanners secret --offline-scan --exit-code 1 .` cherche des **secrets oubliés** (clés, mots de passe) dans le code du dépôt. L'équipe ajoute aussi `trivy config` sur les Dockerfile (mauvaises configurations).
+
+Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)`.
+
+**Étape 3 : pousser : le pipeline doit échouer** (commandes données)
+
+```bash
+git switch -c feature/ci-secu-testeur
+git add Jenkinsfile                                   # commons-text est VOLONTAIREMENT encore en 1.9
+git commit -m "ci(testeur): étapes Qualité, Quality Gate et Scan"
+git push -u origin feature/ci-secu-testeur
+```
+
+Jenkins → `padel365` → branche → build **#1** : **croix rouge**. *Console Output* : `Quality gate is 'OK'` ; à `(Scan)`, `commons-text … CVE-2022-42889 … CRITICAL … 1.9 … 1.10.0` ; `ERROR: script returned exit code 1` ; `Stage "Publier" skipped due to earlier failure(s)` ; `Finished: FAILURE`.
+
+6. À **`Scan`**. Le Quality Gate est passé, parce que SonarQube juge **le code écrit par l'équipe**, qui est correct ; la faille est dans une **bibliothèque**, et seul Trivy la voit. Chaque garde-fou attrape ce que l'autre ne voit pas.
+7. **Non.** Preuve : `Stage "Publier" skipped due to earlier failure(s)`. L'image vulnérable n'atteint jamais le registre : c'est le but du shift-left.
+
+**Étape 4 : corriger, puis voir le pipeline réussir** (commandes données)
 
 ```bash
 sed -i 's#<version>1.9</version>#<version>1.10.0</version>#' api/pom.xml   # monte commons-text
@@ -129,30 +150,22 @@ echo $?                                                                      # 0
 
 **Si ça bloque :** le second scan renvoie encore `1` sur `commons-text` → l'image n'a pas été reconstruite (`docker build` oublié) ou le `sed` n'a rien changé (`grep -n -A1 commons-text api/pom.xml`).
 
-**Étape 3 : ajouter le scan au pipeline** : le stagiaire colle l'étape `Scan` (donnée) entre `Images` et `Publier`, vérifie l'ordre, puis lit `git show origin/main:Jenkinsfile`.
-
-4. **Pourquoi avant la publication ?** Une image vulnérable ne doit **jamais** atteindre le registre : une fois publiée, n'importe qui (Argo CD, un collègue) peut la déployer.
-5. `trivy fs --scanners secret --offline-scan --exit-code 1 .` cherche des **secrets oubliés** (clés, mots de passe) dans le code du dépôt. L'équipe ajoute aussi `trivy config` sur les Dockerfile (mauvaises configurations).
-
-Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)`.
-
-**Étape 4 : lancer le pipeline et le regarder travailler** (commandes données)
+Puis, pour le pipeline :
 
 ```bash
-git switch -c feature/ci-secu-testeur
-git add Jenkinsfile api/pom.xml
-git commit -m "ci(testeur): étapes Qualité, Quality Gate et Scan"
-git push -u origin feature/ci-secu-testeur
+git add api/pom.xml
+git commit -m "fix(testeur): commons-text 1.10.0 (CVE-2022-42889)"
+git push                                              # Jenkins lance le build #2
 ```
 
-Puis Jenkins → job `padel365` → branche `feature/ci-secu-testeur` → build **#1** vert, bloc « SonarQube Quality Gate : Padel365 API **Passed** ». *Console Output* : `(Qualité)` `ANALYSIS SUCCESSFUL`, `(Quality Gate)` `Quality gate is 'OK'`, `(Scan)` 0 faille sur `api` et `web`, `Publier` et `Déployer` sautés (normal sur une branche `feature/`), `Finished: SUCCESS`.
+Jenkins : build **#2** **vert**, au-dessus du #1 rouge ; page de la branche : « SonarQube Quality Gate : Padel365 API **Passed** ». *Console Output* : `(Scan)` avec des `0` pour `api` et `web`, `Stage "Publier" skipped due to when conditional`, `Finished: SUCCESS`.
 
-6. **Jenkins**, déclenché par le **push** : GitLab prévient Jenkins (webhook), qui lit le `Jenkinsfile` de la branche et exécute les étapes écrites par le stagiaire. C'est tout l'intérêt : plus personne n'a à penser à lancer les contrôles.
-7. À l'étape **`Scan`** : Trivy trouve CVE-2022-42889 et renvoie `1`, l'étape est **rouge**, le build **FAILURE**, et `Publier` n'est jamais atteinte. (Vérifié le 5 décembre 2026 sur `feature/ci-secu-adam`.)
+8. **Jenkins**, déclenché par chaque **push** : GitLab prévient Jenkins (webhook), qui lit le `Jenkinsfile` de la branche et exécute les étapes écrites par le stagiaire. Plus personne n'a à penser à lancer les contrôles.
+9. Build #1 : `skipped due to earlier failure(s)`, sautée **à cause de l'échec** de `Scan`. Build #2 : `skipped due to when conditional`, sautée **par règle** : l'équipe ne publie que depuis `main` (condition `when` du `Jenkinsfile`). Une branche `feature/` vérifie, elle ne livre pas.
 
-*À dire :* le projet SonarQube du pipeline s'appelle `padel365-api` (clé écrite dans `pom.xml`) ; celui de l'exercice 1 s'appelait `padel365-<prenom>` (clé passée à la main). Ce sont deux projets différents dans SonarQube.
+*À dire :* le projet SonarQube du pipeline s'appelle `padel365-api` (clé écrite dans `pom.xml`) ; celui de l'exercice 1 s'appelait `padel365-<prenom>` (clé passée à la main) : deux projets différents dans SonarQube.
 
-**Si ça bloque :** la branche n'apparaît pas dans Jenkins → son nom ne commence pas par `feature/ci-` ; ou attendre une minute et rafraîchir. `No plugin found for prefix 'sonar'` → ancienne version de l'énoncé : remplacer par `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`. Build rouge à `Scan` → `commons-text` encore en 1.9 dans le commit poussé (`git show HEAD:api/pom.xml`).
+**Si ça bloque :** la branche n'apparaît pas dans Jenkins → son nom ne commence pas par `feature/ci-` ; attendre une minute et rafraîchir. `No plugin found for prefix 'sonar'` → ancienne version de l'énoncé : `mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:sonar`. Build #2 encore rouge à `Scan` → le `pom.xml` corrigé n'a pas été commité (`git show HEAD:api/pom.xml`). Branche déjà utilisée lors d'un essai précédent → Jenkins continue la numérotation (#3, #4…) : sans importance.
 
 ### Exercice 3 : SBOM et Cosign
 
@@ -204,7 +217,7 @@ cosign verify --key cosign.pub --insecure-ignore-tlog=true $REF        # par l'e
 
 ## Testé
 
-**Pipeline de l'étape 4, rejoué le 8 décembre 2026** (compte `testeur`, branche `pratique-8.1-depart` réelle, blocs de l'énoncé insérés tels quels, `commons-text` en 1.10.0, commandes de l'étape 4) : push de `feature/ci-secu-testeur` ; build **#1 SUCCESS** en 1 min 43 s : `Qualité` (`ANALYSIS SUCCESSFUL`), `Quality Gate` (`Quality gate is 'OK'`), `Images`, `Scan` (0 vulnérabilité, images `api` et `web`), `Publier` et `Déployer (GitOps)` sautés ; page de la branche : « SonarQube Quality Gate : Padel365 API Passed ». Branche supprimée après le test.
+**Pipeline échec puis succès, rejoué le 8 décembre 2026** (compte `testeur`, branche `pratique-8.1-depart` réelle, blocs de l'énoncé insérés tels quels, branche neuve `feature/ci-secu-demo`) : push avec `commons-text` 1.9 → build **#1 FAILURE** : `Quality gate is 'OK'`, `Scan` trouve CVE-2022-42889 (CRITICAL, 1.9 → 1.10.0), `ERROR: script returned exit code 1`, `Publier` sautée « due to earlier failure(s) » ; push de la correction 1.10.0 → build **#2 SUCCESS** : `Scan` 0 faille (`api`, `web`), `Publier` sautée « due to when conditional », page de la branche « Quality Gate Passed ». Branches de test supprimées.
 
 **Rejoué sur l'usine réelle le 7 décembre 2026, après allègement** (compte `testeur2`, branche `pratique-8.1-depart` réelle, blocs copiés tels quels depuis l'énoncé) : `Jenkinsfile` de départ = `Build`, `Tests`, `Images`, `Publier`, `Déployer (GitOps)` ; analyse Maven + SonarQube en 67 s, Quality Gate `OK`, couverture 54,1 %, 0 bug, 0 vulnérabilité ; Trivy : CVE-2022-42889 seule (code 1), corrigée en 1.10.0 (code 0) ; ordre après insertion : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, `Publier`, `Déployer (GitOps)` (numéros de ligne identiques à l'énoncé) ; SBOM 169 composants, `commons-text 1.10.0` ; signature et attestation (code 0), vérification par empreinte (code 0), tag remplacé refusé (`no signatures found`, code 10).
 
