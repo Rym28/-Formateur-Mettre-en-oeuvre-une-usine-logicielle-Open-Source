@@ -40,6 +40,8 @@ Si l'analyse Maven traîne, passer à l'exercice 2 et lire SonarQube ensuite.
 3. **La veille, rescanner `main`** : les bases de vulnérabilités changent chaque jour. Le 2 décembre 2026, `main` (Spring Boot 4.0.10, Nginx 1.31) était à 0 HIGH/CRITICAL corrigeable. Auparavant, Spring Boot 4.0.1 en comptait 55 et l'image web 105 : le pipeline ne pouvait pas passer.
 4. Maven Central limite les requêtes par adresse IP (429 observés) : prévoir un cache ou un miroir pour toute la salle.
 
+Le `Jenkinsfile` complet attendu en fin d'atelier : [solution/Jenkinsfile](solution/Jenkinsfile) (identique à l'annexe de l'énoncé ; testé dans Jenkins le 8 décembre 2026).
+
 ## Corrigé, exercice par exercice
 
 ### Étape 0 : préparer l'environnement
