@@ -153,7 +153,7 @@ argocd app get padel365-testeur              # vide ? attendre 10 s et relancer
 2. **Sept** objets : 1 Secret (`padel365-db`), 3 Services (`api`, `db`, `web`), 2 Deployments (`api`, `web`), 1 StatefulSet (`db`).
 3. **Non.** La politique est `Manual` : Argo CD **constate** l'écart, mais attend un ordre pour le combler.
 
-**Étape 4 : synchroniser** (commandes à trouver)
+**Étape 4 : synchroniser** (commandes données dans l'énoncé)
 
 ```bash
 argocd app sync padel365-testeur                                 # applique Git au cluster
@@ -168,7 +168,7 @@ curl http://$NOEUD:30365/api/version                              # "commit":"1.
 
 ### Exercice 3 : observer la réconciliation
 
-**Étape 1 : provoquer une dérive** (commandes à trouver)
+**Étape 1 : provoquer une dérive** (commandes données dans l'énoncé)
 
 ```bash
 kubectl scale deploy/padel365-api -n padel365-dev --replicas=5   # modification HORS de Git
@@ -179,7 +179,7 @@ argocd app diff padel365-testeur                                 # < replicas: 5
 1. `OutOfSync` ; **non**, rien n'est corrigé : l'automatisation n'est pas activée.
 2. Dans Git : **2** (ligne `>`) ; dans le cluster : **5** (ligne `<`). C'est une **dérive** : le cluster ne correspond plus à ce qui est écrit.
 
-**Étape 2 : activer l'automatisation** (commandes à trouver)
+**Étape 2 : activer l'automatisation** (commandes données dans l'énoncé)
 
 ```bash
 argocd app set padel365-testeur --sync-policy automated --self-heal --auto-prune
