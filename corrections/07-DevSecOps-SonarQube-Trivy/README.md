@@ -138,14 +138,19 @@ Ordre attendu : `Build`, `Tests`, `Qualité`, `Quality Gate`, `Images`, `Scan`, 
 
 ### Exercice 3 : SBOM et Cosign
 
-**Étape 1 : générer le SBOM** (commande à construire)
+**Étape 1 : générer le SBOM** (commandes données et expliquées dans l'énoncé)
 
 ```bash
-trivy image --format cyclonedx -o sbom.cdx.json $IMAGE   # l'inventaire au format CycloneDX
-micro sbom.cdx.json                                       # Ctrl+F commons-text : "version": "1.10.0" ; Ctrl+Q
+trivy image --format cyclonedx -o sbom.cdx.json $IMAGE     # l'inventaire au format CycloneDX
+ls -lh sbom.cdx.json                                       # ~ 240 Ko
+grep -c '"type": "library"' sbom.cdx.json                  # ~ 170 composants (168 le 8 décembre 2026)
+grep -A1 '"name": "commons-text"' sbom.cdx.json            # "version": "1.10.0"
 ```
 
-*Explication :* le SBOM est la **liste des ingrédients** de l'image (169 composants le 5 décembre 2026). Il contient `commons-text` **1.10.0** : la correction est bien dans l'image.
+*Explication :* le SBOM est la **liste des ingrédients** de l'image : chaque bibliothèque et paquet, avec sa version. Même outil que le scan (`trivy image`), mais il **liste** au lieu de chercher des failles. Dans le fichier, la ligne `"version"` suit toujours la ligne `"name"` d'un composant : d'où `grep -A1`.
+
+1. **`1.10.0`** : la version corrigée à l'exercice 2. Le SBOM prouve que la correction est bien **dans l'image**, pas seulement dans le `pom.xml`.
+2. `grep -A1 '"name": "jackson-databind"' sbom.cdx.json` : rien ne s'affiche → l'image n'utilise pas cette bibliothèque ; une ligne `"version"` s'affiche → elle l'utilise, dans cette version, à comparer avec l'alerte. Faire remarquer : on n'a même pas besoin de l'image, le fichier suffit ; en entreprise, on garde le SBOM de chaque version livrée, et on cherche dans tous à la fois.
 
 **Étape 2 : publier et signer** (commandes données)
 
