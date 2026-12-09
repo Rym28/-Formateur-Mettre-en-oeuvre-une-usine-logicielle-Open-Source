@@ -8,7 +8,7 @@ metadata:
 spec:
   project: default
   source:                            # OÙ LIRE
-    repoURL: https://gitlab.3-228-190-10.sslip.io/padel365/gitops.git   # echo $GITLAB_URL/padel365/gitops.git
+    repoURL: https://gitlab.44-217-239-104.sslip.io/padel365/gitops.git   # echo $GITLAB_URL/padel365/gitops.git
     targetRevision: main             # la branche suivie
     path: charts/padel365            # le dossier du chart dans le dépôt
     helm:

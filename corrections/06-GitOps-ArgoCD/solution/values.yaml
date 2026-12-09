@@ -1,15 +1,15 @@
 # envs/testeur/values.yaml dans le dépôt gitops (stagiaire « testeur », usine actuelle)
-# Registre : echo $REGISTRE  ->  registry.3-228-190-10.sslip.io
+# Registre : echo $REGISTRE  ->  registry.44-217-239-104.sslip.io
 imagePullSecrets:
   - name: gitlab-registry            # le Secret créé à l'étape 0 (seul son nom est dans Git)
 api:
   replicas: 2
   image:
-    repo: registry.3-228-190-10.sslip.io/padel365/padel365/api
+    repo: registry.44-217-239-104.sslip.io/padel365/padel365/api
     tag: "1.4.0"                     # entre guillemets : un texte, pas un nombre
 web:
   image:
-    repo: registry.3-228-190-10.sslip.io/padel365/padel365/web
+    repo: registry.44-217-239-104.sslip.io/padel365/padel365/web
     tag: "1.4.0"
   service:
     type: NodePort
