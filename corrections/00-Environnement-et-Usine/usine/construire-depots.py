@@ -9,6 +9,11 @@ SP = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else tempfile.mkdtemp()
 COR = os.path.abspath(os.path.join(ICI, "..", ".."))
 SRC = os.path.abspath(os.path.join(COR, "..", "..", "padel365"))
 R = os.path.join(SP, "pad"); O = os.path.join(SP, "gitops")
+ENVS_README = """# Environnements
+
+Un dossier par stagiaire : `envs/<prenom>/values.yaml` (Atelier 06).
+Chacun ne modifie que le sien ; Argo CD l'assemble avec le chart `charts/padel365`.
+"""
 def rm(d):
     def f(fn, p, e): os.chmod(p, stat.S_IWRITE); fn(p)
     if os.path.exists(d): shutil.rmtree(d, onerror=f)
@@ -50,9 +55,13 @@ for st in ("Qualité", "Quality Gate", "Scan", "SBOM et signature"):
 wr("Jenkinsfile", s); print([x for x in re.findall(r"stage\('(.*?)'\)", s)], s.count("{") == s.count("}")); ci("8.1")
 br("9.1"); s = rd("api/pom.xml")
 s = one(s, "    <dependency>\n      <groupId>io.micrometer</groupId>\n      <artifactId>micrometer-registry-prometheus</artifactId>\n    </dependency>\n", ""); wr("api/pom.xml", s)
-g("rm", "-q", "charts/padel365/templates/monitoring.yaml"); ci("9.1")
+if os.path.exists(os.path.join(R, "charts/padel365/templates/monitoring.yaml")):  # absent du chart simplifié (9 déc. 2026)
+    g("rm", "-q", "charts/padel365/templates/monitoring.yaml")
+ci("9.1")
 g("switch", "-q", "main"); print(g("branch"))
 os.makedirs(O); shutil.copytree(os.path.join(R, "charts"), os.path.join(O, "charts")); g("init", "-q", "-b", "main", cwd=O)
+os.makedirs(os.path.join(O, "envs"))  # Atelier 06 : « ls » doit montrer charts et envs dès le premier clone
+open(os.path.join(O, "envs", "README.md"), "w", encoding="utf-8", newline="\n").write(ENVS_README)
 g("add", "-A", cwd=O); g("commit", "-q", "-m", "chore: charts Padel365", cwd=O)
 g("bundle", "create", os.path.join(SP, "padel365.bundle"), "--all"); g("bundle", "create", os.path.join(SP, "gitops.bundle"), "--all", cwd=O)
 print("Fichiers :", SP)
