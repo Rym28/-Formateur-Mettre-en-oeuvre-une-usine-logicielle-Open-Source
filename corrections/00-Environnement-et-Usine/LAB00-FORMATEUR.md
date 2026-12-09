@@ -6,10 +6,10 @@
 
 | Service | Adresse | Machine | IP fixe (Elastic IP) |
 | :--- | :--- | :--- | :--- |
-| GitLab | https://gitlab.3-228-190-10.sslip.io | `usine-gitlab` | `3.228.190.10` |
-| Registre d'images | `registry.3-228-190-10.sslip.io` | `usine-gitlab` | `3.228.190.10` |
-| Jenkins | https://jenkins.32-192-132-51.sslip.io | `usine-ci` | `32.192.132.51` |
-| SonarQube | https://sonar.32-192-132-51.sslip.io | `usine-ci` | `32.192.132.51` |
+| GitLab | https://gitlab.44-217-239-104.sslip.io | `usine-gitlab` | `44.217.239.104` |
+| Registre d'images | `registry.44-217-239-104.sslip.io` | `usine-gitlab` | `44.217.239.104` |
+| Jenkins | https://jenkins.3-228-71-236.sslip.io | `usine-ci` | `3.228.71.236` |
+| SonarQube | https://sonar.3-228-71-236.sslip.io | `usine-ci` | `3.228.71.236` |
 
 Les IP sont réservées dans votre compte AWS : elles ne changent ni à l'arrêt, ni à la fin de session, ni le lendemain. Elles ne changent que si vous **détruisez** l'usine ou libérez les Elastic IP. Les stagiaires gardent donc le même `usine.env`.
 
@@ -77,7 +77,7 @@ cat ../comptes-sonarqube.csv
 
 ```bash
 # SonarQube : relit les comptes sur usine-ci
-ssh -i labsuser.pem ubuntu@32.192.132.51 'sudo cat /opt/usine/comptes-sonarqube.csv'
+ssh -i labsuser.pem ubuntu@3.228.71.236 'sudo cat /opt/usine/comptes-sonarqube.csv'
 # Jenkins : relit les comptes dans l'état Terraform
 cd corrections/00-Environnement-et-Usine/usine
 terraform output -json comptes_jenkins
@@ -146,7 +146,7 @@ Les fichiers ne contiennent que les mots de passe **initiaux**.
 ```bash
 # Supprime les machines, les IP fixes et le groupe de sécurité
 # cidr_admin : votre adresse IP publique suivie de /32, retrouvée automatiquement
-terraform destroy -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
+terraform destroy -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["anouar","sharanjan","christophe","testeur"]'
 ```
 
 `cidr_admin` n'a pas de valeur par défaut : il faut la fournir même pour détruire, mais sa valeur exacte n'a pas d'importance ici (par exemple `203.0.113.10/32` si vous l'écrivez à la main).

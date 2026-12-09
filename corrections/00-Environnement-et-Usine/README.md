@@ -10,16 +10,16 @@ Deux instances `t3.large` (maximum du Learner Lab) : `usine-gitlab` (GitLab CE e
 
 ## Mise en place (une seule fois)
 
-> **L'usine du 2 décembre 2026 existe déjà : ne relancez ni `plan` ni `apply`.** Pour la relancer, voir [LAB00-FORMATEUR.md](LAB00-FORMATEUR.md). Son état (`terraform.tfstate`) est sur le poste du formateur ; sans lui, par exemple depuis `bootstrap`, `apply` créerait une **deuxième** usine. Les commandes ci-dessous ne servent qu'après une destruction, sur le poste du formateur.
+> **L'usine du 9 décembre 2026 (compte AWS 058264487730) existe déjà : ne relancez ni `plan` ni `apply`.** Pour la relancer, voir [LAB00-FORMATEUR.md](LAB00-FORMATEUR.md). Son état (`terraform.tfstate`) est sur le poste du formateur ; sans lui, par exemple depuis `bootstrap`, `apply` créerait une **deuxième** usine. Les commandes ci-dessous ne servent qu'après une destruction, sur le poste du formateur.
 
 ```bash
 cd corrections/00-Environnement-et-Usine/usine
 # Télécharge les providers
 tofu init
 # Affiche ce qui sera créé
-tofu plan -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
+tofu plan -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["anouar","sharanjan","christophe","testeur"]'
 # Crée l'usine
-tofu apply -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["lea","hugo","adam","testeur"]'
+tofu apply -var cidr_admin="$(curl -s https://checkip.amazonaws.com)/32" -var 'stagiaires=["anouar","sharanjan","christophe","testeur"]'
 # Adresses à donner aux stagiaires
 tofu output urls
 ```
@@ -29,7 +29,7 @@ tofu output urls
 3. Récupérer `comptes-gitlab.csv` hors du dépôt, distribuer, puis supprimer les deux copies.
 4. **Jetons** : sur `usine-gitlab`, `bash preparer-jetons.sh <hôte Jenkins>` crée les jetons de Jenkins et le webhook ; sa sortie (secrète) devient `/opt/usine/jenkins.env` sur `usine-ci`, sans l'afficher :
    `ssh … ubuntu@<IP usine-gitlab> 'bash preparer-jetons.sh <hôte Jenkins>' | ssh … ubuntu@<IP usine-ci> 'sudo sh -c "umask 077; cat > /opt/usine/jenkins.env"'`
-5. **Jenkins et SonarQube** : copier `configurer-ci.sh` sur `usine-ci` et le lancer en root, avec `SONAR_ADMIN_PASSWORD` et `STAGIAIRES="lea hugo adam"` : clé Cosign, jeton et comptes SonarQube, webhook Quality Gate, credentials et job `padel365`. Comptes dans `/opt/usine/comptes-sonarqube.csv`.
+5. **Jenkins et SonarQube** : copier `configurer-ci.sh` sur `usine-ci` et le lancer en root, avec `SONAR_ADMIN_PASSWORD` et `STAGIAIRES="anouar sharanjan christophe testeur"` : clé Cosign, jeton et comptes SonarQube, webhook Quality Gate, credentials et job `padel365`. Comptes dans `/opt/usine/comptes-sonarqube.csv`.
 6. **Images** : copier `publier-images.sh` et `src.tar` (`git archive main -o src.tar` dans Padel365) sur `usine-ci`, puis `sudo bash publier-images.sh 1.4.0 1.4.1`.
 
 Distribuer ensuite à chaque stagiaire son identifiant, ses trois mots de passe et le nom de son binôme. Les adresses, il les télécharge lui-même (`usine.env`).
@@ -91,3 +91,5 @@ L'état OpenTofu contient les mots de passe générés (GitLab `root`, Jenkins) 
 ## État des tests
 
 Déployée le 2 décembre 2026 sur AWS Academy (avec Terraform) : quatre services en HTTPS, comptes Jenkins `lea` et `hugo`, mot de passe SonarQube changé. Comptes GitLab `lea` et `hugo`, dépôts et protection vérifiés avec `lea` (clone, push d'une branche, refus sur `pratique-2.1-depart`, dépôt GitOps, droits du registre). Troisième stagiaire `adam` ajouté le même jour sur les trois services, connexions des trois comptes vérifiées par API. Images 1.4.0 et 1.4.1 publiées ; pipeline de l'Atelier 04 joué en entier par `lea` (push, webhook, 13 tests, image publiée). **Restent à jouer** : le `Jenkinsfile` complet de `main` (Quality Gate, Cosign, GitOps) et l'écran SonarQube côté stagiaire.
+
+Recréée le 9 décembre 2026 dans le Learner Lab 058264487730 (session Anouar, Sharanjan, Christophe), avec Terraform : quatre services en HTTPS, comptes `anouar`, `sharanjan`, `christophe` et `testeur` vérifiés sur GitLab (clone des 8 branches), Jenkins et SonarQube ; dépôts poussés et protégés, jetons et webhook Jenkins, images 1.4.0 et 1.4.1 publiées, état de référence figé. L'ancienne usine (compte 905418408136) n'est plus pilotée : son état est dans `usine/ancien-compte-905418408136/`.

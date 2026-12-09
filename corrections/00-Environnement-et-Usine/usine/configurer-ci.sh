@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # À lancer SUR usine-ci, une fois jenkins.env déposé : sudo bash configurer-ci.sh
 # Clé Cosign, jeton et comptes SonarQube, webhook Quality Gate, puis redémarrage de Jenkins.
-# Entrées (environnement) : SONAR_ADMIN_PASSWORD, STAGIAIRES="lea hugo adam"
+# Entrées (environnement) : SONAR_ADMIN_PASSWORD, STAGIAIRES="anouar sharanjan christophe testeur"
 # Sortie : comptes-sonarqube.csv (à distribuer, puis à supprimer). Relançable.
 set -Eeuo pipefail
 trap 'echo "Échec ligne $LINENO" >&2' ERR

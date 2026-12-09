@@ -16,7 +16,7 @@
 
 1. Créer le projet `padel365/gitops` sur le GitLab de l'usine et y pousser `charts/` de Padel365 sur `main`.
 2. Donner le rôle **Developer** aux stagiaires et autoriser les Developers à pousser sur `main` **de ce projet uniquement** : chacun n'écrit que dans `envs/testeur`. `preparer-gitlab.sh` (fiche 00) ne crée que le projet `padel365/padel365` : celui-ci est à créer à la main.
-3. Publier les images `api` et `web` en **1.4.0** et **1.4.1** dans `registry.3-228-190-10.sslip.io/padel365/padel365/`. Les construire avec deux valeurs différentes de commit, sinon `/api/version` ne change pas (le champ `version` vient du `pom.xml` et reste `1.4.0`).
+3. Publier les images `api` et `web` en **1.4.0** et **1.4.1** dans `registry.44-217-239-104.sslip.io/padel365/padel365/`. Les construire avec deux valeurs différentes de commit, sinon `/api/version` ne change pas (le champ `version` vient du `pom.xml` et reste `1.4.0`).
 4. Jeton des stagiaires : `read_repository`, `write_repository`, `read_registry`.
 5. **Argo CD est installé avec le cluster** : `create-cluster.sh`, étape 8 (« Argo CD (Atelier 06) »), lance `install-argocd.sh` sur `k8s-control` (namespace, `install.yaml` v3.6.1 en `--server-side`, Service en NodePort 30443, attente des Deployments ; journal `/tmp/install-argocd.log`). L'étape est sautée si `argocd-server` existe déjà.
    * Clusters créés **avant** cet ajout : la commande « Le matin » de l'Atelier 00 (`launch-bootstrap.sh`) fait `git pull` puis `cluster-create` : Argo CD s'installe alors tout seul. Sur `bootstrap`, `cluster-create` suffit aussi.
@@ -29,7 +29,7 @@
 
 ## Corrigé, exercice par exercice
 
-Pour chaque étape : **les commandes** (commentées), **ce qu'on doit voir**, puis **les réponses**, expliquées comme on les dit au groupe. Exemples écrits pour le stagiaire **`testeur`** et l'usine actuelle (GitLab `https://gitlab.3-228-190-10.sslip.io`, registre `registry.3-228-190-10.sslip.io`, affichés par `echo $GITLAB_URL` et `echo $REGISTRE`) : pour un autre stagiaire, remplacer `testeur` par son prénom. Fichiers complets : [solution/values.yaml](solution/values.yaml) et [solution/application.yaml](solution/application.yaml).
+Pour chaque étape : **les commandes** (commentées), **ce qu'on doit voir**, puis **les réponses**, expliquées comme on les dit au groupe. Exemples écrits pour le stagiaire **`testeur`** et l'usine actuelle (GitLab `https://gitlab.44-217-239-104.sslip.io`, registre `registry.44-217-239-104.sslip.io`, affichés par `echo $GITLAB_URL` et `echo $REGISTRE`) : pour un autre stagiaire, remplacer `testeur` par son prénom. Fichiers complets : [solution/values.yaml](solution/values.yaml) et [solution/application.yaml](solution/application.yaml).
 
 L'atelier suit les **mises en situation** du programme : Git comme source de vérité (ex. 2 et 4), réconciliation (ex. 3), installation d'Argo CD (« Avant de commencer » et ex. 1).
 
@@ -92,11 +92,11 @@ imagePullSecrets:
 api:
   replicas: 2
   image:
-    repo: registry.3-228-190-10.sslip.io/padel365/padel365/api
+    repo: registry.44-217-239-104.sslip.io/padel365/padel365/api
     tag: "1.4.0"                     # entre guillemets : sinon YAML lit un nombre
 web:
   image:
-    repo: registry.3-228-190-10.sslip.io/padel365/padel365/web
+    repo: registry.44-217-239-104.sslip.io/padel365/padel365/web
     tag: "1.4.0"
   service:
     type: NodePort
@@ -133,7 +133,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://gitlab.3-228-190-10.sslip.io/padel365/gitops.git
+    repoURL: https://gitlab.44-217-239-104.sslip.io/padel365/gitops.git
     targetRevision: main                 # la branche suivie
     path: charts/padel365                # le dossier du chart dans le dépôt
     helm:

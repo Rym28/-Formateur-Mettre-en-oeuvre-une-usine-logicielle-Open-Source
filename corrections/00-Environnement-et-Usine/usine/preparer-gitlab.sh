@@ -5,7 +5,7 @@
 # À lancer SUR usine-gitlab (ssh -i labsuser.pem ubuntu@<IP>), une fois GitLab démarré :
 #   bash preparer-gitlab.sh stagiaires.txt
 # stagiaires.txt : une ligne par stagiaire « identifiant;Prénom Nom;email »
-#   lea;Léa Martin;lea.martin@exemple.fr
+#   anouar;Anouar BOUAYAD;anouar.bouayad@exemple.fr
 # Sortie : comptes-gitlab.csv (identifiant;mot de passe initial) à distribuer, puis à supprimer.
 # Relançable : ce qui existe déjà est conservé.
 # ==============================================================================
