@@ -59,7 +59,7 @@ La formation combine une **partie cours** (apports théoriques, support du forma
 | 1. Culture DevOps | — (cours) | — | 1 |
 | 2. Git | `labs/01-Git-Workflow-Collaboratif` | cloner le dépôt fil rouge ; branche de fonctionnalité et commit ; Merge Request et revue | 2 |
 | 3. Docker | `labs/02-Conteneurisation-Docker` | Dockerfile multi-stage ; construire et tester l'image ; lancer avec Compose | 3 |
-| 4. Kubernetes et Helm | `labs/03-Kubernetes-Helm` | écrire un chart Helm ; paramétrer les valeurs ; déployer et vérifier | 3 |
+| 4. Kubernetes et Helm | `labs/03-Kubernetes-Helm` (variante allégée : `labs/03-bis-Kubernetes-Helm-allege`) | écrire un chart Helm ; paramétrer les valeurs ; déployer et vérifier | 3 |
 | 5. Jenkins | `labs/04-Integration-Continue-Jenkins` | Jenkinsfile déclaratif ; déclenchement sur push ; publication de l'image | 4 |
 | 6. OpenTofu et Ansible | `labs/05-IaC-OpenTofu-Ansible` | fichiers OpenTofu ; `plan` / `apply` ; configuration Ansible de base | 5 |
 | 7. GitOps Argo CD | `labs/06-GitOps-ArgoCD` | connecter Argo CD au dépôt ; synchroniser ; observer la réconciliation | 6 |
