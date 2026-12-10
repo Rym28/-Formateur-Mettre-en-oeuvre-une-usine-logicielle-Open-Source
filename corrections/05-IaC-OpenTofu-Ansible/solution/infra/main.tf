@@ -32,16 +32,16 @@ data "aws_ami" "ubuntu" {
 # La paire de clés SSH n'existe pas encore : on la CRÉE (resource)
 resource "aws_key_pair" "formation" {
   key_name   = "padel365-${var.env}" # son nom dans AWS : padel365-dev
-  public_key = var.cle_ssh_publique  # la clé publique, fournie à l'exercice 2
+  public_key = var.cle_ssh_publique  # la clé publique, fournie par preparer.sh
 }
 
 resource "aws_instance" "node" {
   count                  = var.nb_nodes                      # le nombre de machines : la variable nb_nodes
-  ami                    = data.aws_ami.ubuntu.id            # l'image de l'étape 3
+  ami                    = data.aws_ami.ubuntu.id            # l'image Ubuntu lue plus haut
   instance_type          = var.instance_type                 # la variable instance_type
   subnet_id              = module.reseau.subnet_id           # le sous-réseau, sortie du module
   vpc_security_group_ids = [module.reseau.security_group_id] # le pare-feu du module (une liste : crochets)
-  key_name               = aws_key_pair.formation.key_name   # le nom de la paire de clés de l'étape 3
+  key_name               = aws_key_pair.formation.key_name   # le nom de la paire de clés ci-dessus
 
   root_block_device {  # le disque de la machine
     volume_size = 20   # 20 Go

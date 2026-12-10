@@ -6,3 +6,4 @@ padel365/padel365:pratique-5.1-depart 6f887ec5f570c87eb3e59bf18193202c7432658a
 padel365/padel365:pratique-6.1-depart 616958ba441ce7ed9142e493d8ce466e63a93891
 padel365/padel365:pratique-8.1-depart 0abd10f48af05628e2cd3704f23c6113ca5cabc6
 padel365/padel365:pratique-9.1-depart 3de1d7899dcb48196b7e186f3c4c6e243c1d38dd
+padel365/padel365:pratique-6.2-depart 0da3123020a7eb186b8014e1b8a285f30d16ccc5

@@ -1,4 +1,1 @@
-# Atelier 05 : tout est à écrire, sauf le provider
-provider "aws" {
-  region = var.region
-}
+# Atelier 05 : à écrire (exercice 1)
