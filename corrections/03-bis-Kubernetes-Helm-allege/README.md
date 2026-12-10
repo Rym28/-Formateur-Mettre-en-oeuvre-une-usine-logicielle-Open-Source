@@ -91,7 +91,8 @@ helm template padel365 . --show-only templates/api-deployment.yaml
 ```
 
 1. `image: "registry.usine.local/padel365/padel365/api:1.4.0"` : les deux valeurs de `values.yaml`, collées autour du deux-points.
-2. Non : `replicas: ???` seul reste du YAML valide (la valeur est le texte `???`), et `helm lint` ne vérifie que la syntaxe, pas le schéma Kubernetes. Seul `grep` garantit qu'il ne reste rien. (Vérifié le 10 décembre 2026 : avec les **cinq** trous, `helm lint` échoue quand même, à cause de la ligne `- { name: ???, containerPort: ??? }` ; c'est un trou isolé qu'il laisse passer.)
+2. Oui, `replicas: ???` est du YAML valide : YAML lit simplement `???` comme du texte. Or `helm lint` vérifie que le YAML est bien écrit, pas que les valeurs ont du sens pour Kubernetes (un nombre est attendu ici). Un `???` oublié peut donc passer `helm lint` sans erreur, et seul `grep` garantit qu'il n'en reste aucun.
+   *Nuance (vérifiée le 10 décembre 2026) :* si les cinq `???` sont encore là, `helm lint` échoue quand même, mais à cause d'une seule ligne, `- { name: ???, containerPort: ??? }`, que YAML ne sait pas lire. Une fois cette ligne corrigée, un `???` resté ailleurs (par exemple dans `replicas`) n'est plus signalé.
 
 ### Exercice 2 : paramétrer les valeurs du chart
 

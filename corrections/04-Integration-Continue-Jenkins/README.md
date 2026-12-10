@@ -18,8 +18,8 @@ Le premier build de chaque stagiaire télécharge les dépendances Maven (enviro
 
 Le stagiaire écrit lui-même ; aider en renvoyant à l'indice suivant, jamais à la solution.
 
-* **À écrire par le stagiaire** (instructions DevOps simples) : les commandes Maven des étapes `Build` et `Tests` et le chemin des rapports `junit` (squelette fourni), `docker build -t $IMAGE_API api/` (étape `Image`), `docker push $IMAGE_API` (étape `Publier`), et le commit et push de la régression (vus à l'Atelier 01). `git revert` est **donné** dans l'énoncé : l'Atelier 01 ne le fait pas pratiquer.
-* **Fourni prêt** (Groovy) : le bloc `environment` (nom et tag de l'image), le bloc `withCredentials` avec la connexion au registre, le bloc final `post` (archivage du JAR, déconnexion). La régression se fait dans `micro` (une lettre à changer), sans commande `sed`.
+* **À écrire par le stagiaire** (instructions DevOps simples) : `docker build -t $IMAGE_API api/` (étape `Image`), `docker push $IMAGE_API` (étape `Publier`), et le commit et push de la régression (vus à l'Atelier 01). `git revert` est **donné** dans l'énoncé : l'Atelier 01 ne le fait pas pratiquer.
+* **Fourni prêt** (Groovy) : les étapes `Build` et `Tests` (commandes Maven et chemin des rapports `junit`), le bloc `environment` (nom et tag de l'image), le bloc `withCredentials` avec la connexion au registre, le bloc final `post` (archivage du JAR, déconnexion). La régression se fait dans `micro` (une lettre à changer), sans commande `sed`.
 * Solution : [solution/Jenkinsfile](solution/Jenkinsfile), identique à l'annexe de l'énoncé (prénom `lea`). **Jouée dans le Jenkins de l'usine le 7 décembre 2026** (branche `feature/ci-testeur`, build #2 `SUCCESS` : 13 tests, `Login Succeeded` avec mot de passe masqué `****`, image `ci-testeur-29ea1604` publiée, JAR archivé).
 
 ## Préparation de l'usine (avant la session)
@@ -84,13 +84,7 @@ Dans Jenkins : job `padel365` → branche `feature/ci-<prenom>` → build `#1` �
 
 **Étape 1 : ajouter les étapes Build et Tests**
 
-Les trois `???` du squelette :
-
-```groovy
-        dir('api') { sh 'mvn -B package -DskipTests' }     // Build
-        dir('api') { sh 'mvn -B verify' }                  // Tests
-        always { junit 'api/target/surefire-reports/*.xml' }
-```
+Les deux étapes sont données remplies dans l'énoncé : le stagiaire les recopie après `Outils`.
 
 ```bash
 git commit -am "ci: build et tests"
