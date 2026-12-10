@@ -1,26 +1,28 @@
 # Corrigé formateur — Atelier 05 : OpenTofu et Ansible
 
-> Confidentiel. Chapitre 6, objectif 5. Durée : **55 min** (le stagiaire complète des squelettes).
+> Confidentiel. Chapitre 6, objectif 5. Durée : **45 min** (tout le code est donné : le stagiaire le recopie).
 
 ## Déroulé minuté
 
 | Durée | Séquence |
 | :--- | :--- |
 | 5 min | Étape 0 et lecture |
-| 15 min | Exercice 1 : compléter le code OpenTofu |
-| 15 min | Exercice 2 (dont 3 machines, puis retour à 2) |
-| 15 min | Exercice 3 : compléter le playbook |
-| 3 min | Exercice 4 |
+| 12 min | Exercice 1 : recopier le code OpenTofu |
+| 12 min | Exercice 2 : `plan`, `apply`, résultat dans AWS |
+| 12 min | Exercice 3 : inventaire, playbook, connexion avec le compte créé |
+| 4 min | Exercice 4 : détruire |
 
-Retard ? Faire sauter l'étape 4 de l'exercice 2 (3 machines) et `--check --diff` (exercice 3, étape 3). Aider en renvoyant à l'indice, puis aux rubriques « Si ça bloque » ci-dessous.
+Version allégée : tout le code est donné, et l'atelier se limite à trois objectifs (écrire les fichiers OpenTofu, exécuter `plan` et `apply`, appliquer une configuration de base avec Ansible). La version précédente, avec les `???` à compléter, l'idempotence (replan `No changes`, second passage `changed=0`), le passage à 3 machines et `--check --diff`, est l'[Atelier 05 bis](../05-bis-IaC-OpenTofu-Ansible-complet/README.md).
+
+Aider en renvoyant aux rubriques « Si ça bloque » ci-dessous.
 
 ## Préparation
 
-Branche `pratique-6.1-depart` : à partir de `main`, remplacer `infra/main.tf`, `infra/variables.tf`, `infra/outputs.tf` et `ansible/socle.yml` par ceux du dossier [depart](depart/), et supprimer `infra/*.tfvars`.
+Branche `pratique-6.1-depart`, la même que pour l'Atelier 05 bis (fichiers presque vides : le stagiaire y recopie les blocs donnés). Pour la reconstruire : à partir de `main`, remplacer `infra/main.tf`, `infra/variables.tf`, `infra/outputs.tf` et `ansible/socle.yml` par ceux du dossier [depart](depart/), et supprimer `infra/*.tfvars`.
 
 ## Solutions
 
-Dossier [solution](solution/) : un projet **complet et autonome** (fichiers fournis par la branche de départ, plus ceux complétés par le stagiaire). Il se vérifie tel quel : `cd solution/infra && tofu init -backend=false && tofu validate`. Les fichiers `main.tf`, `variables.tf`, `outputs.tf`, `formation.tfvars` et `socle.yml` sont identiques à ceux de l'annexe de l'énoncé (sauf `admin: lea` au lieu de `<prenom>`) ; les deux variables ajoutées par le stagiaire sont à la fin de `variables.tf`.
+Dossier [solution](solution/) : un projet **complet et autonome** (fichiers fournis par la branche de départ, plus ceux recopiés par le stagiaire). Il se vérifie tel quel : `cd solution/infra && tofu init -backend=false && tofu validate`. Les fichiers `main.tf`, `variables.tf`, `outputs.tf`, `formation.tfvars` et `socle.yml` sont identiques à ceux de l'annexe de l'énoncé (sauf `admin: lea` au lieu de `<prenom>`) ; les deux variables ajoutées par le stagiaire sont à la fin de `variables.tf`.
 
 ## Corrigé, exercice par exercice
 
@@ -41,7 +43,7 @@ ls infra ansible                                      # le code OpenTofu (infra)
 
 **Si ça bloque :** `git switch` refuse (`invalid reference`) → le `git fetch origin` a été oublié. `git clone` demande un mot de passe → c'est le jeton GitLab de l'Atelier 00.
 
-### Exercice 1 : compléter l'infrastructure
+### Exercice 1 : écrire l'infrastructure
 
 **Étape 1 : comprendre ce qui est fourni**
 
@@ -63,12 +65,7 @@ cat modules/vpc/variables.tf modules/vpc/outputs.tf    # les entrées, puis les 
     | `cidr_admin` | propre à chaque stagiaire (l'IP de son bootstrap) | `export TF_VAR_cidr_admin=…` |
     | `passphrase_etat` | secrète : jamais dans un fichier | `read -s` puis `export TF_VAR_passphrase_etat` |
 
-**Étape 2 : étiqueter toutes les ressources** (`micro main.tf`, 2 `???`)
-
-```hcl
-      projet        = "padel365" # le nom du projet
-      centre_cout   = "CC-1042"  # le centre de coût qui paie
-```
+**Étape 2 : étiqueter toutes les ressources** (`micro main.tf`) : le bloc `provider` est donné, avec `projet = "padel365"` et `centre_cout = "CC-1042"`.
 
 *Explication :* les étiquettes écrites une seule fois dans `default_tags` du provider sont posées sur **toutes** les ressources créées par ce provider. On le vérifiera dans la console AWS à l'exercice 2. Les valeurs texte sont entre guillemets ; `var.env` ne l'est pas, car c'est une variable.
 
@@ -76,28 +73,11 @@ cat modules/vpc/variables.tf modules/vpc/outputs.tf    # les entrées, puis les 
 
 1. **Pourquoi `cidr_admin` et `passphrase_etat` ne vont-elles pas dans `formation.tfvars` ?** `formation.tfvars` est versionné dans Git et partagé par toute l'équipe. `cidr_admin` est **personnelle** (l'IP du bootstrap de chacun) et `passphrase_etat` est **secrète**. Elles passent donc par des variables d'environnement `TF_VAR_…`, qui restent dans le terminal et n'entrent jamais dans Git.
 
-**Étape 4 : déclarer les variables et les machines** (7 `???`)
+**Étape 4 : déclarer les variables et les machines** : les deux variables (`nb_nodes`, `instance_type`) et la ressource `aws_instance.node` sont données. À faire lire : `count = var.nb_nodes` (une variable), `ami = data.aws_ami.ubuntu.id` (une source de données), `key_name = aws_key_pair.formation.key_name` (une ressource), `subnet_id = module.reseau.subnet_id` (une sortie de module).
 
-Dans `variables.tf` :
+*Explication :* c'est le tableau des références qui suit le bloc dans l'énoncé. Grâce à ces références, OpenTofu sait que la machine dépend de l'image, de la clé et du réseau : il les crée d'abord, sans qu'on écrive l'ordre nulle part.
 
-```hcl
-  type        = number     # un nombre          (variable nb_nodes)
-  type        = string     # un texte           (variable instance_type)
-  default     = "t3.small" # la taille t3.small
-```
-
-Dans `main.tf`, bloc `aws_instance.node` :
-
-```hcl
-  count         = var.nb_nodes                    # la variable : var.nom
-  ami           = data.aws_ami.ubuntu.id          # une source de données : data.type.nom.attribut
-  instance_type = var.instance_type
-  key_name      = aws_key_pair.formation.key_name # une ressource : type.nom.attribut
-```
-
-*Explication :* c'est le tableau « écrire une référence » de l'indice. Grâce à ces références, OpenTofu sait que la machine dépend de l'image, de la clé et du réseau : il les crée d'abord, sans qu'on écrive l'ordre nulle part.
-
-**Erreurs fréquentes :** `ami = ubuntu.id` ou `ami = aws_ami.ubuntu.id` (le `data.` oublié) → `Reference to undeclared resource`. `"var.nb_nodes"` entre guillemets → c'est un texte, pas la variable.
+**Erreurs fréquentes :** bloc recopié dans le mauvais fichier (variables dans `main.tf`), bloc collé à l'intérieur d'un autre (accolade fermante oubliée) → `tofu validate` signale le fichier et la ligne.
 
 ### Exercice 2 : planifier et appliquer
 
@@ -127,47 +107,30 @@ tofu validate                                          # vérifie syntaxe et ré
 tofu plan -var-file=formation.tfvars -out=plan.tfplan  # calcule ce qui sera créé, l'enregistre
 tofu apply plan.tfplan                                 # applique exactement ce plan (pas de question)
 tofu output                                            # affiche les IP des machines
-tofu plan -var-file=formation.tfvars -var nb_nodes=5   # question 2 : une valeur interdite
 ```
 
 **On doit voir :** `fmt` affiche les noms des fichiers qu'il a reformatés (ou rien) ; `init` : `OpenTofu has been successfully initialized!` ; `validate` : `Success! The configuration is valid.` ; le plan : `Plan: 9 to add, 0 to change, 0 to destroy.` ; l'apply : `Apply complete! Resources: 9 added` puis deux IP.
 
 1. **`Plan: 9 to add`**, dont **6** lignes `# module.reseau…` : le VPC, le sous-réseau, la passerelle Internet, la table de routage, son association et le groupe de sécurité. Les 3 autres : la paire de clés et les 2 machines.
    *Explication :* le stagiaire a écrit un seul bloc `module`, mais il crée 6 ressources : c'est l'intérêt d'un module, réutiliser du code déjà écrit.
-2. **`-var nb_nodes=5`** : refus, `Error: Invalid value for variable … nb_nodes doit être compris entre 1 et 3.` Aucune machine n'est créée.
-   *Explication :* c'est le bloc `validation` de la variable. Le plan a déjà lu AWS (image, zones ; il affiche même `Plan: 7 to add`), mais il s'arrête sur l'erreur : aucun plan n'est utilisable, rien n'est appliqué. La contrainte protège d'une valeur absurde, et du coût qui irait avec.
+2. **`plan` ou `apply` ?** `tofu plan` compare le code, l'état et AWS, et **montre** ce qui serait créé, modifié ou détruit, sans rien toucher. `tofu apply plan.tfplan` **exécute** ce plan enregistré, exactement : ce qui a été relu est ce qui est appliqué.
+   *Explication :* c'est la sécurité de l'IaC. On relit le plan (en équipe, dans la Merge Request) avant d'agir, et `-out=plan.tfplan` garantit que rien d'autre ne sera fait entre la relecture et l'application.
 
-**Étape 3 : relancer, puis voir dans AWS**
+**Étape 3 : voir le résultat dans AWS**
 
 ```bash
-tofu plan -var-file=formation.tfvars       # le même plan, relancé : No changes
 aws ec2 describe-tags --region us-east-1 --filters Name=key,Values=Name Name=resource-type,Values=instance --output table   # les machines du compte, par nom
 ```
 
 Puis console AWS : EC2 → Instances, filtre `padel365`, cocher une machine, onglet **Balises**.
 
-**On doit voir :** `No changes. Your infrastructure matches the configuration.` C'est l'**idempotence** : le code n'a pas changé, les machines existent, il n'y a rien à faire. Dans la liste, `padel365-dev-1` et `padel365-dev-2` à côté de bootstrap, du cluster et de l'usine.
+**On doit voir :** dans la liste, `padel365-dev-1` et `padel365-dev-2` à côté de bootstrap, du cluster et de l'usine.
 
 1. **D'où vient `centre_cout` ?** Du bloc `default_tags` du provider (exercice 1, étape 2). On ne l'a pas écrit dans `aws_instance`, mais le provider le pose sur **toutes** les ressources qu'il crée : machines, disques, clé, VPC… Le `Name`, lui, vient du bloc `aws_instance`.
 
-**Si ça bloque :** le plan affiche `Changes to Outputs` sans aucune ressource à changer → les machines ont redémarré avec le Learner Lab et ont de nouvelles IP : `tofu apply -refresh-only -var-file=formation.tfvars` met l'état à jour sans rien modifier dans AWS.
+**Si ça bloque :** les machines ont redémarré avec le Learner Lab et ont de nouvelles IP (`tofu output` donne les anciennes) : `tofu apply -refresh-only -var-file=formation.tfvars` met l'état à jour sans rien modifier dans AWS.
 
-**Étape 4 : passer à 3 machines, puis revenir à 2**
-
-```bash
-micro formation.tfvars                                 # nb_nodes = 2  devient  nb_nodes = 3
-tofu plan -var-file=formation.tfvars -out=plan.tfplan  # Plan: 1 to add, 0 to change, 0 to destroy
-tofu apply plan.tfplan                                 # 1 added ; tofu affiche 3 IP
-micro formation.tfvars                                 # nb_nodes = 3  redevient  nb_nodes = 2
-tofu plan -var-file=formation.tfvars -out=plan.tfplan  # Plan: 0 to add, 0 to change, 1 to destroy
-tofu apply plan.tfplan                                 # 1 destroyed ; tofu affiche 2 IP
-```
-
-1. **`1 to add, 0 to change, 0 to destroy`** : seule `aws_instance.node[2]` est ajoutée, c'est-à-dire `padel365-dev-3` (`count` numérote à partir de 0, d'où le `+ 1` dans le nom). La sortie `ips` change aussi (`Changes to Outputs`).
-2. **Les deux premières machines ne sont pas recréées.** `node[0]` et `node[1]` sont déjà dans l'état et conformes au code : le plan les relit seulement (`Refreshing state`) et n'y touche pas.
-   *Explication :* OpenTofu compare le code à l'état et n'applique que **l'écart**. Au retour à 2, l'écart est inverse : il détruit `node[2]`, la dernière. À faire dire : on ne crée ni ne supprime une machine à la main ; on change une valeur dans le code, et le plan montre ce qui va se passer **avant** d'agir.
-
-### Exercice 3 : compléter le playbook Ansible
+### Exercice 3 : écrire le playbook Ansible
 
 **Étape 1 : l'inventaire**
 
@@ -197,37 +160,25 @@ Contenu de `inventaire` :
 
 ```bash
 cp ~/.ssh/padel365.pub cles/<prenom>.pub       # la clé publique, là où le playbook la cherche
-micro socle.yml                                # remplacer le contenu par le squelette, compléter les ???
+micro socle.yml                                # remplacer le contenu par le playbook donné, <prenom> remplacé
 ansible-playbook socle.yml --syntax-check      # vérifie la syntaxe, sans se connecter
 ansible-playbook socle.yml                     # applique le playbook sur le groupe
 ```
-
-Les 4 `???` du squelette :
-
-| Ligne | Réponse | Pourquoi |
-| :--- | :--- | :--- |
-| `hosts:` | `nodes` | le groupe entre crochets dans `inventaire` |
-| `admin:` | le prénom du stagiaire (`lea`) | le compte à créer ; réutilisé par `{{ admin }}` |
-| `state:` | `present` | l'état voulu : « présents », pas « installe-les » |
-| `groups:` | `sudo` | le groupe des administrateurs sur Ubuntu |
 
 **On doit voir :** `--syntax-check` affiche `playbook: socle.yml` ; puis chaque tâche est `changed` (jaune) et le résumé `PLAY RECAP` indique `ok=4  changed=3` par machine.
 
 **Si ça bloque :** `ERROR! … mapping values are not allowed` ou `did not find expected key` → indentation YAML (deux espaces par niveau, pas de tabulation). `could not locate file in lookup: cles/lea.pub` → le `cp` de la clé est oublié, ou le prénom diffère entre `admin:` et le nom du fichier.
 
-**Étape 3 : relancer, puis prévoir avant d'agir**
+**Étape 3 : vérifier le résultat**
 
 ```bash
-ansible-playbook socle.yml                     # la même commande, une seconde fois : changed=0
-micro socle.yml                                # ajouter tree : [curl, chrony, fail2ban, tree]
-ansible-playbook socle.yml --check --diff      # simule : tree serait installé (changed=1), rien n'est modifié
 ssh -i ~/.ssh/padel365 <prenom>@<IP>           # connexion avec le compte créé par Ansible
 id                                             # sur la machine : groups=…,27(sudo)
 exit                                           # retour sur bootstrap
 ```
 
-1. **`changed=3`** à la première application (paquets, compte, clé SSH), **`changed=0`** à la seconde.
-   *Explication :* chaque tâche décrit un **état voulu**. À la seconde passe, la machine y est déjà : Ansible vérifie, trouve tout conforme (`ok`, en vert) et ne fait rien. C'est l'idempotence, comme le `No changes` d'OpenTofu. Avec `--check --diff`, Ansible annonce qu'il installerait `tree` (`changed=1`) mais ne touche à rien : c'est le réflexe avant de toucher à une machine en production.
+1. **`changed=3`** par machine : les paquets, le compte et la clé SSH. `changed` signifie qu'Ansible a **modifié** la machine pour l'amener à l'état voulu ; `ok` signifie qu'elle y était déjà (ici, la tâche `Gathering Facts`, d'où `ok=4`).
+   *Explication :* chaque tâche décrit un **état voulu**, pas une action. À l'oral, si la question vient : relancer le playbook donnerait `changed=0`, puisque tout est déjà conforme (c'est l'idempotence, travaillée dans l'Atelier 05 bis).
 
 ### Exercice 4 : détruire
 
