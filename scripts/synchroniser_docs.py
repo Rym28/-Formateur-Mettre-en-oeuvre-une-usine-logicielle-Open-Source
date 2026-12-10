@@ -17,6 +17,8 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 LABS = RACINE / "labs"
 DOCS = RACINE / "docs" / "labs"
+# Versions complètes réservées au formateur : ni miroir, ni images dans docs/
+PRIVES = re.compile(r"^0[456]-bis-")
 
 
 def page(dossier: str) -> str:
@@ -37,6 +39,13 @@ def main() -> int:
     verifier = "--check" in sys.argv
     perimes = []
     for readme in sorted(LABS.glob("[0-9][0-9]-*/README.md")):
+        if PRIVES.match(readme.parent.name):
+            miroir = DOCS / page(readme.parent.name)
+            if miroir.exists():
+                perimes.append(miroir.name)
+                if not verifier:
+                    miroir.unlink()
+            continue
         cible = DOCS / page(readme.parent.name)
         attendu = convertir(readme.read_text(encoding="utf-8"))
         actuel = cible.read_text(encoding="utf-8") if cible.exists() else None
