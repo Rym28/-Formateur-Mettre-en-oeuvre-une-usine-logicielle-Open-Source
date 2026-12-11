@@ -7,9 +7,9 @@ Usage :
     python scripts/build_lab_pdfs.py --watch    # surveille labs/ et régénère à chaque changement
     python scripts/build_lab_pdfs.py 03 07      # ne traite que les ateliers 03 et 07
 
-Sortie : pdf/ateliers/Atelier-NN-<nom>.pdf
+Sortie : docs/telechargements/ateliers/Atelier-NN-<nom>.pdf (publié sur le site ; versions 04 à 07 bis exclues, réservées au formateur)
 Un ateliers est considéré "modifié" si l'empreinte (SHA-256) de son README.md
-ou de ses images a changé depuis la dernière génération (pdf/ateliers/.hashes.json).
+ou de ses images a changé depuis la dernière génération (docs/telechargements/ateliers/.hashes.json, ignoré par MkDocs).
 
 Dépendances : Python 3.9+, markdown, pymdown-extensions, pygments (déjà requis par MkDocs)
 et un navigateur Chromium (Microsoft Edge ou Google Chrome) pour l'impression PDF.
@@ -37,7 +37,8 @@ from pygments.formatters import HtmlFormatter
 
 ROOT = Path(__file__).resolve().parent.parent
 LABS = ROOT / "labs"
-OUT = ROOT / "pdf" / "ateliers"
+OUT = ROOT / "docs" / "telechargements" / "ateliers"
+PRIVES = re.compile(r"^0[45678]-bis-")  # versions complètes réservées au formateur : jamais publiées
 HASHES = OUT / ".hashes.json"
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp"}
 
@@ -98,7 +99,7 @@ PAGE = """<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><title>%(title)s</title>
 <style>%(css)s</style><style>%(pygments)s</style>
 </head><body>
-<div class="cover"><div class="meta">Formation Kubernetes : orchestration des conteneurs · Fil rouge <em>Campus Summer Portal</em></div></div>
+<div class="cover"><div class="meta">Formation MG7080 : DevOps, mettre en oeuvre une usine logicielle Open Source · Fil rouge <em>Padel365</em></div></div>
 %(body)s
 %(mermaid)s
 </body></html>
@@ -116,7 +117,7 @@ def find_browser() -> str:
 
 
 def lab_dirs(filters: list[str]) -> list[Path]:
-    dirs = sorted(d for d in LABS.iterdir() if d.is_dir() and re.match(r"\d\d", d.name) and (d / "README.md").exists())
+    dirs = sorted(d for d in LABS.iterdir() if d.is_dir() and re.match(r"\d\d", d.name) and not PRIVES.match(d.name) and (d / "README.md").exists())
     if filters:
         dirs = [d for d in dirs if any(d.name.startswith(f.zfill(2)) for f in filters)]
     return dirs

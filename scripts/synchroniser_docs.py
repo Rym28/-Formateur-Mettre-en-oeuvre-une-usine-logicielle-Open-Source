@@ -18,7 +18,7 @@ RACINE = Path(__file__).resolve().parent.parent
 LABS = RACINE / "labs"
 DOCS = RACINE / "docs" / "labs"
 # Versions complètes réservées au formateur : ni miroir, ni images dans docs/
-PRIVES = re.compile(r"^0[4567]-bis-")
+PRIVES = re.compile(r"^0[45678]-bis-")
 
 
 def page(dossier: str) -> str:

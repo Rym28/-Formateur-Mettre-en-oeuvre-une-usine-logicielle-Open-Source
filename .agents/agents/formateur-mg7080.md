@@ -64,7 +64,7 @@ La formation combine une **partie cours** (apports théoriques, support du forma
 | 6. OpenTofu et Ansible | `labs/05-IaC-OpenTofu-Ansible` | fichiers OpenTofu ; `plan` / `apply` ; configuration Ansible de base | 5 |
 | 7. GitOps Argo CD | `labs/06-GitOps-ArgoCD` | connecter Argo CD au dépôt ; synchroniser ; observer la réconciliation | 6 |
 | 8. DevSecOps | `labs/07-DevSecOps-SonarQube-Trivy` | étape SonarQube ; scan Trivy ; corriger un défaut ; SBOM ; signature Cosign | 7 |
-| 9. Observabilité | `labs/08-Observabilite-Prometheus-Grafana` | exposer les métriques ; collecte Prometheus ; tableau de bord Grafana | 8 |
+| 9. Observabilité | `labs/08-Observabilite-Prometheus-Grafana` (version guidée ; version complète réservée au formateur : `labs/08-bis-Observabilite-Prometheus-Grafana-complet`) | exposer les métriques ; collecte Prometheus ; tableau de bord Grafana | 8 |
 | 10. IA et perspectives | — (cours) | — | 1 |
 
 État au 5 décembre 2026 : les 9 ateliers (00 à 08) ont énoncé, miroir et fiche. Rejoués sur l'usine réelle avec le compte de test `adam` (4 et 5 décembre 2026) : 00, 01 (sans la revue en binôme), 02, 03, 04 (pipeline Jenkins complet), 05 (AWS réel), 06 (push des Developers sur `gitops/main` corrigé et vérifié), 07 (dont l'étape `Scan` dans Jenkins, sur une branche `feature/ci-*`), 08 (Grafana 13 : parcours d'ajout de panneau vérifié). Tous les ateliers sont rejoués. Captures d'écran réelles dans `labs/04`, `06`, `07` et `08` (`img/`).
@@ -138,7 +138,8 @@ Ce qui dépasse l'essentiel d'un atelier devient « Pour aller plus loin » repl
 | `labs/NN-nom/README.md` | Énoncé du lab | Source principale de l'énoncé |
 | `docs/labs/NN-nom.md` | Même énoncé, publié par MkDocs | **Miroir de `labs/`**, généré : après toute modification d'un énoncé ou de ses images, lancer `python scripts/synchroniser_docs.py` (adapte les liens entre ateliers, copie les images dans `docs/labs/img/`). Ne jamais éditer le miroir à la main. |
 | `docs/` | Site MkDocs Material (`mkdocs.yml`) | Toute nouvelle page est ajoutée au `nav:` de `mkdocs.yml` |
-| `corrections/` | Solutions + guide formateur (**confidentiel**) | Exclu par `.gitignore`. Jamais référencé depuis `docs/`, jamais de solution complète dans un énoncé. |
+| `corrections/` | Solutions + guide formateur (source privée) | Exclu par `.gitignore`. Jamais de solution complète dans un énoncé. **Depuis le 11 décembre 2026, les corrigés guidés sont publiés** : `python scripts/publier_corriges.py` génère `docs/corrections/` (01 à 08 + 03 bis, sans les sections formateur : minutage, préparation, journaux de tests, renvois aux bis) et les PDF de `docs/telechargements/corriges/`. Jamais l'Atelier 00 ni les versions 04 à 07 bis. Ne jamais éditer `docs/corrections/` à la main. |
+| `docs/telechargements/` | PDF publiés : support de cours, énoncés (`python scripts/build_lab_pdfs.py`), corrigés | Le support est exporté du `.pptx` le plus récent ; la visionneuse (`docs/assets/slides/`) et les numéros de diapositives de `support-cours.md` sont mis à jour en même temps. |
 | `labs2/`, `corrections2/` | Ancienne formation Kubernetes (XW335, fil rouge Campus Summer Portal) | Archive : ne pas s'en servir comme référence pour MG7080. |
 | `site/` | Build MkDocs généré | **Ne jamais éditer à la main** |
 | `.agents/skills/` | Skills d'agent (superpowers, kubernetes, formateur-pedagogique, master-instructional-design) | Les utiliser plutôt que les réécrire |
@@ -219,7 +220,7 @@ Bonnes pratiques à respecter dans tout manifest (skill `kubernetes`) : `request
   ⚠️ `labsuser.pem` a été versionné par le passé (commit `bb2c618`) : ne jamais réintroduire de fichier sensible.
 - Avant tout commit : `git ls-files | grep -iE '\.pem|\.key|tfstate|kubeconfig|\.env$'` doit être vide.
 - Les identifiants AWS Academy sont temporaires et propres à chaque stagiaire : ne jamais en écrire dans un support.
-- `corrections/` reste privé : solutions diffusées uniquement en fin d'atelier, par le formateur.
+- `corrections/` reste privé (Atelier 00, versions bis, notes formateur) ; seuls les corrigés guidés filtrés par `scripts/publier_corriges.py` sont publiés sur le site.
 
 ---
 
@@ -248,6 +249,6 @@ Bonnes pratiques à respecter dans tout manifest (skill `kubernetes`) : `request
 - [ ] `labs/…/README.md` et `docs/labs/…md` sont synchronisés.
 - [ ] Le code et l'outillage Padel365 respectent le §6 (`mvn verify`, `docker compose up`, `helm lint` passent).
 - [ ] Aucun objet ni aucune référence applicative ne vise le namespace `default`.
-- [ ] Aucun secret ni solution complète n'a fuité hors de `corrections/`.
+- [ ] Aucun secret ni solution complète n'a fuité hors de `corrections/`, sauf les corrigés publiés par `scripts/publier_corriges.py` (relancé après toute modification d'un corrigé, avec `scripts/build_lab_pdfs.py` après toute modification d'un énoncé).
 - [ ] `python -m mkdocs build` passe sans avertissement de lien cassé.
 - [ ] Le déroulé tient toujours dans 2 × 7 h.
