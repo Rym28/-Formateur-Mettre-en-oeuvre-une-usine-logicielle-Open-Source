@@ -34,7 +34,7 @@ SECRETS=(
 # Contenu public (règles du .gitignore) + contenu réservé au formateur (forcé)
 g add -A -- . "${SECRETS[@]}"
 FORMATEUR=()
-for p in corrections scripts .agents AGENTS.md pgm Demo supports .githooks *.pptx labs/0[456]-bis-*; do [ -e "$p" ] && FORMATEUR+=("$p"); done
+for p in corrections scripts .agents AGENTS.md pgm Demo supports .githooks *.pptx labs/0[4567]-bis-*; do [ -e "$p" ] && FORMATEUR+=("$p"); done
 g add -f -A -- "${FORMATEUR[@]}" "${SECRETS[@]}" ':(exclude)config' ':(exclude,glob)site/**'
 g rm -r -q --cached --ignore-unmatch -- config labsuser.pem >/dev/null
 

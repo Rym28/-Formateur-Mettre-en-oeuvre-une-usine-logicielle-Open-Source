@@ -60,21 +60,6 @@ pipeline {
       }
     }
 
-    stage('Rapport qualité') {
-      steps {
-        withSonarQubeEnv('sonar') {      // mêmes adresse et jeton que l'étape Qualité
-          sh '''
-            mkdir -p rapports
-            curl -sf -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/qualitygates/project_status?projectKey=padel365-api" -o rapports/sonar-verdict.json
-            curl -sf -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/measures/component?component=padel365-api&metricKeys=coverage,bugs,vulnerabilities,code_smells,security_hotspots,ncloc" -o rapports/sonar-mesures.json
-            curl -sf -u "$SONAR_AUTH_TOKEN:" "$SONAR_HOST_URL/api/issues/search?componentKeys=padel365-api&resolved=false&ps=500" -o rapports/sonar-problemes.json
-            cp api/target/sonar/report-task.txt rapports/sonar-analyse.txt
-          '''
-        }
-        archiveArtifacts artifacts: 'rapports/*', fingerprint: true   // range les fichiers avec le build
-      }
-    }
-
     stage('Images') {
       steps {
         sh 'docker build -t $IMAGE_API api/'
