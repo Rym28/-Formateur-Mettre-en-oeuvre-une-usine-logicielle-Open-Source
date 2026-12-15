@@ -6,10 +6,10 @@ L'usine est **partagée** par tout le groupe : un seul GitLab, un seul registre,
 
 | Service | Adresse | Sert à |
 | :--- | :--- | :--- |
-| GitLab | <https://gitlab.44-217-239-104.sslip.io> | Dépôts `padel365/padel365` et `padel365/gitops`, merge requests |
-| Registre d'images | `registry.44-217-239-104.sslip.io` | Images `api` et `web` de Padel365 |
-| Jenkins | <https://jenkins.3-228-71-236.sslip.io> | Pipeline `padel365` (Atelier 04) |
-| SonarQube | <https://sonar.3-228-71-236.sslip.io> | Analyse de qualité (Atelier 07) |
+| GitLab | <https://gitlab.44-221-116-169.sslip.io> | Dépôts `padel365/padel365` et `padel365/gitops`, merge requests |
+| Registre d'images | `registry.44-221-116-169.sslip.io` | Images `api` et `web` de Padel365 |
+| Jenkins | <https://jenkins.18-235-223-133.sslip.io> | Pipeline `padel365` (Atelier 04) |
+| SonarQube | <https://sonar.18-235-223-133.sslip.io> | Analyse de qualité (Atelier 07) |
 
 GitLab, Jenkins et SonarQube s'ouvrent dans le navigateur de votre poste ; le registre ne s'ouvre pas dans un navigateur, il sert aux commandes `docker` et à Helm.
 

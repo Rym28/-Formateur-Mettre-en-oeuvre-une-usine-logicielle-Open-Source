@@ -259,7 +259,7 @@ web:
     nodePort: ???
 ```
 
-Dans un fichier YAML, `$REGISTRE` n'est pas remplacé : recopiez l'adresse affichée. Avec le registre `registry.44-217-239-104.sslip.io`, la ligne de l'API s'écrit `repo: registry.44-217-239-104.sslip.io/padel365/padel365/api`. Pas de `:1.4.0` à la fin : le tag vient de `values-dev.yaml`.
+Dans un fichier YAML, `$REGISTRE` n'est pas remplacé : recopiez l'adresse affichée. Avec le registre `registry.44-221-116-169.sslip.io`, la ligne de l'API s'écrit `repo: registry.44-221-116-169.sslip.io/padel365/padel365/api`. Pas de `:1.4.0` à la fin : le tag vient de `values-dev.yaml`.
 
 ### Étape 2 : Donner au cluster l'accès au registre
 

@@ -303,7 +303,7 @@ spec:
 
 ````yaml
 # ~/mes-valeurs.yaml : <REGISTRE> = adresse affichée par « echo $REGISTRE »
-# (usine actuelle : registry.44-217-239-104.sslip.io)
+# (usine actuelle : registry.44-221-116-169.sslip.io)
 imagePullSecrets:
   - name: gitlab-registry
 api:

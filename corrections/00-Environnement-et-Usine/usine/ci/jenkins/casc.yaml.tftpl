@@ -91,5 +91,5 @@ jobs:
         triggers {
           computedFolderWebHookTrigger { token('padel365') }
         }
-        orphanedItemStrategy { discardOldItems { numToKeep(5) } }
+        orphanedItemStrategy { discardOldItems { numToKeep(0) } }  // branche supprimée = job supprimé : une branche recréée repart au build #1
       }

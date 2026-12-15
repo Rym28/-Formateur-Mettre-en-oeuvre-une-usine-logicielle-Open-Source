@@ -6,10 +6,10 @@
 
 | Service | Adresse | Machine | IP fixe (Elastic IP) |
 | :--- | :--- | :--- | :--- |
-| GitLab | https://gitlab.44-217-239-104.sslip.io | `usine-gitlab` | `44.217.239.104` |
-| Registre d'images | `registry.44-217-239-104.sslip.io` | `usine-gitlab` | `44.217.239.104` |
-| Jenkins | https://jenkins.3-228-71-236.sslip.io | `usine-ci` | `3.228.71.236` |
-| SonarQube | https://sonar.3-228-71-236.sslip.io | `usine-ci` | `3.228.71.236` |
+| GitLab | https://gitlab.44-221-116-169.sslip.io | `usine-gitlab` | `44.221.116.169` |
+| Registre d'images | `registry.44-221-116-169.sslip.io` | `usine-gitlab` | `44.221.116.169` |
+| Jenkins | https://jenkins.18-235-223-133.sslip.io | `usine-ci` | `18.235.223.133` |
+| SonarQube | https://sonar.18-235-223-133.sslip.io | `usine-ci` | `18.235.223.133` |
 
 Les IP sont réservées dans votre compte AWS : elles ne changent ni à l'arrêt, ni à la fin de session, ni le lendemain. Elles ne changent que si vous **détruisez** l'usine ou libérez les Elastic IP. Les stagiaires gardent donc le même `usine.env`.
 
@@ -77,7 +77,7 @@ cat ../comptes-sonarqube.csv
 
 ```bash
 # SonarQube : relit les comptes sur usine-ci
-ssh -i labsuser.pem ubuntu@3.228.71.236 'sudo cat /opt/usine/comptes-sonarqube.csv'
+ssh -i labsuser.pem ubuntu@18.235.223.133 'sudo cat /opt/usine/comptes-sonarqube.csv'
 # Jenkins : relit les comptes dans l'état Terraform
 cd corrections/00-Environnement-et-Usine/usine
 terraform output -json comptes_jenkins
